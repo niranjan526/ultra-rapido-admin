@@ -7,10 +7,18 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Expo build artifacts
 node_modules
+.expo
 dist
+web-build
 dist-ssr
 *.local
+expo-env.d.ts
+
+# Native CNG folders (generated if built locally)
+/ios
+/android
 
 # Editor directories and files
 .vscode/*
@@ -18,7 +26,4 @@ dist-ssr
 .idea
 .DS_Store
 *.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?

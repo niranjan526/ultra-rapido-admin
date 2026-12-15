@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   AuthActionResult,
   AuthUserRecord,
@@ -12,10 +13,7 @@ const SESSION_KEY = 'ultra_rapido_auth_session_v1';
 const USERS_KEY = 'ultra_rapido_auth_users_v1';
 const OTP_KEY = 'ultra_rapido_reset_otp_v1';
 
-const API_BASE_URL =
-  typeof import.meta !== 'undefined'
-    ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL
-    : undefined;
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
 const SEEDED_USERS: AuthUserRecord[] = [
   {
@@ -58,15 +56,6 @@ interface StoredOtpRecord {
   verified: boolean;
 }
 
-function getStorage(): Storage | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function normalizePhone(value: string): string {
   const digits = value.replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -75,13 +64,11 @@ export function normalizePhone(value: string): string {
   return digits;
 }
 
-function loadUsers(): AuthUserRecord[] {
-  const storage = getStorage();
-  if (!storage) return [...SEEDED_USERS];
+async function loadUsers(): Promise<AuthUserRecord[]> {
   try {
-    const raw = storage.getItem(USERS_KEY);
+    const raw = await AsyncStorage.getItem(USERS_KEY);
     if (!raw) {
-      storage.setItem(USERS_KEY, JSON.stringify(SEEDED_USERS));
+      await AsyncStorage.setItem(USERS_KEY, JSON.stringify(SEEDED_USERS));
       return [...SEEDED_USERS];
     }
     const parsed = JSON.parse(raw) as AuthUserRecord[];
@@ -91,23 +78,24 @@ function loadUsers(): AuthUserRecord[] {
   }
 }
 
-function saveUsers(users: AuthUserRecord[]): void {
-  const storage = getStorage();
-  if (!storage) return;
+async function saveUsers(users: AuthUserRecord[]): Promise<void> {
   try {
-    storage.setItem(USERS_KEY, JSON.stringify(users));
+    await AsyncStorage.setItem(USERS_KEY, JSON.stringify(users));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-function findUserByIdentifier(users: AuthUserRecord[], identifier: string): AuthUserRecord | undefined {
+function findUserByIdentifier(
+  users: AuthUserRecord[],
+  identifier: string
+): AuthUserRecord | undefined {
   const trimmed = identifier.trim().toLowerCase();
-  const normalizedPhone = normalizePhone(identifier);
+  const normalized = normalizePhone(identifier);
   return users.find(
     (u) =>
       u.email.toLowerCase() === trimmed ||
-      (normalizedPhone.length >= 10 && normalizePhone(u.phone) === normalizedPhone)
+      (normalized.length >= 10 && normalizePhone(u.phone) === normalized)
   );
 }
 
@@ -130,11 +118,9 @@ function createSessionFromUser(user: AuthUserRecord, roleOverride?: PortalRole):
 export const authService = {
   apiConfigured: Boolean(API_BASE_URL),
 
-  getStoredSession(): PortalSession | null {
-    const storage = getStorage();
-    if (!storage) return null;
+  async getStoredSession(): Promise<PortalSession | null> {
     try {
-      const raw = storage.getItem(SESSION_KEY);
+      const raw = await AsyncStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as PortalSession;
       if (!parsed?.email || !parsed?.role || !parsed?.token) return null;
@@ -144,14 +130,12 @@ export const authService = {
     }
   },
 
-  persistSession(session: PortalSession | null): void {
-    const storage = getStorage();
-    if (!storage) return;
+  async persistSession(session: PortalSession | null): Promise<void> {
     try {
       if (!session) {
-        storage.removeItem(SESSION_KEY);
+        await AsyncStorage.removeItem(SESSION_KEY);
       } else {
-        storage.setItem(SESSION_KEY, JSON.stringify(session));
+        await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
       }
     } catch {
       // Ignore storage errors
@@ -166,11 +150,11 @@ export const authService = {
         body: JSON.stringify(payload),
       });
       const json = (await res.json()) as AuthActionResult<PortalSession>;
-      if (json.ok && json.data) this.persistSession(json.data);
+      if (json.ok && json.data) await this.persistSession(json.data);
       return json;
     }
 
-    const users = loadUsers();
+    const users = await loadUsers();
     const user = findUserByIdentifier(users, payload.identifier);
     if (!user || user.password !== payload.password) {
       return {
@@ -182,17 +166,16 @@ export const authService = {
     if (payload.preferredRole === 'SUPER_ADMIN' && user.accountRole !== 'SUPER_ADMIN') {
       return {
         ok: false,
-        message: 'This account does not have Super Admin clearance. Switch to Admin (City Ops) or use a Super Admin account.',
+        message:
+          'This account does not have Super Admin clearance. Switch to Admin (City Ops) or use a Super Admin account.',
       };
     }
 
     const effectiveRole: PortalRole =
-      user.accountRole === 'SUPER_ADMIN'
-        ? payload.preferredRole ?? 'SUPER_ADMIN'
-        : 'ADMIN';
+      user.accountRole === 'SUPER_ADMIN' ? payload.preferredRole ?? 'SUPER_ADMIN' : 'ADMIN';
 
     const session = createSessionFromUser(user, effectiveRole);
-    this.persistSession(session);
+    await this.persistSession(session);
     return {
       ok: true,
       message: `Welcome back, ${user.name}!`,
@@ -200,8 +183,8 @@ export const authService = {
     };
   },
 
-  loginDemo(role: PortalRole, email?: string): PortalSession {
-    const users = loadUsers();
+  async loginDemo(role: PortalRole, email?: string): Promise<PortalSession> {
+    const users = await loadUsers();
     const matched = email ? findUserByIdentifier(users, email) : undefined;
     const session: PortalSession =
       role === 'SUPER_ADMIN'
@@ -227,7 +210,7 @@ export const authService = {
             token: `ur-demo-${Date.now()}`,
             issuedAt: new Date().toISOString(),
           };
-    this.persistSession(session);
+    await this.persistSession(session);
     return session;
   },
 
@@ -241,7 +224,7 @@ export const authService = {
       return (await res.json()) as AuthActionResult<AuthUserRecord>;
     }
 
-    const users = loadUsers();
+    const users = await loadUsers();
     const cleanEmail = payload.email.trim().toLowerCase();
     const cleanPhone = normalizePhone(payload.phone);
 
@@ -270,7 +253,7 @@ export const authService = {
       createdAt: new Date().toISOString(),
     };
 
-    saveUsers([newUser, ...users]);
+    await saveUsers([newUser, ...users]);
     return {
       ok: true,
       message: 'Account created successfully! You can now sign in with your credentials.',
@@ -287,10 +270,13 @@ export const authService = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier }),
       });
-      return (await res.json()) as AuthActionResult<{ devOtpPreview: string; maskedTarget: string }>;
+      return (await res.json()) as AuthActionResult<{
+        devOtpPreview: string;
+        maskedTarget: string;
+      }>;
     }
 
-    const users = loadUsers();
+    const users = await loadUsers();
     const user = findUserByIdentifier(users, identifier);
     if (!user) {
       return {
@@ -308,8 +294,7 @@ export const authService = {
       verified: false,
     };
 
-    const storage = getStorage();
-    storage?.setItem(OTP_KEY, JSON.stringify(record));
+    await AsyncStorage.setItem(OTP_KEY, JSON.stringify(record));
 
     const maskedTarget = user.email.replace(/(^.).*(@.*$)/, '$1***$2');
     return {
@@ -332,8 +317,7 @@ export const authService = {
       return (await res.json()) as AuthActionResult;
     }
 
-    const storage = getStorage();
-    const raw = storage?.getItem(OTP_KEY);
+    const raw = await AsyncStorage.getItem(OTP_KEY);
     if (!raw) {
       return { ok: false, message: 'No active OTP request found. Please request a new OTP.' };
     }
@@ -343,7 +327,7 @@ export const authService = {
       return { ok: false, message: 'OTP has expired. Please request a new verification code.' };
     }
 
-    const users = loadUsers();
+    const users = await loadUsers();
     const user = findUserByIdentifier(users, identifier);
     if (!user || user.id !== record.userId) {
       return { ok: false, message: 'OTP session does not match this account.' };
@@ -353,7 +337,7 @@ export const authService = {
       return { ok: false, message: 'Incorrect 6-digit OTP. Please check and try again.' };
     }
 
-    storage?.setItem(OTP_KEY, JSON.stringify({ ...record, verified: true }));
+    await AsyncStorage.setItem(OTP_KEY, JSON.stringify({ ...record, verified: true }));
     return { ok: true, message: 'OTP verified. You may now set a new password.' };
   },
 
@@ -367,8 +351,7 @@ export const authService = {
       return (await res.json()) as AuthActionResult;
     }
 
-    const storage = getStorage();
-    const raw = storage?.getItem(OTP_KEY);
+    const raw = await AsyncStorage.getItem(OTP_KEY);
     if (!raw) {
       return { ok: false, message: 'OTP verification required before resetting password.' };
     }
@@ -378,15 +361,15 @@ export const authService = {
       return { ok: false, message: 'Invalid or expired OTP verification state.' };
     }
 
-    const users = loadUsers();
+    const users = await loadUsers();
     const idx = users.findIndex((u) => u.id === record.userId);
     if (idx === -1) {
       return { ok: false, message: 'User account could not be found.' };
     }
 
     users[idx] = { ...users[idx], password: payload.newPassword };
-    saveUsers(users);
-    storage?.removeItem(OTP_KEY);
+    await saveUsers(users);
+    await AsyncStorage.removeItem(OTP_KEY);
 
     return {
       ok: true,
@@ -394,7 +377,7 @@ export const authService = {
     };
   },
 
-  logout(): void {
-    this.persistSession(null);
+  async logout(): Promise<void> {
+    await this.persistSession(null);
   },
 };

@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Ultra Rapido Admin",
+    "slug": "ultra-rapido-admin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "ultra-rapido-admin",
+    "icon": "./assets/ultra-logo.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.ultrarapido.admin",
+      "adaptiveIcon": {
+        "backgroundColor": "#FDCB2D",
+        "foregroundImage": "./assets/ultra-logo.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/ultra-logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
