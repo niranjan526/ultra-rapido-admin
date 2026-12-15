@@ -1,0 +1,176 @@
+.auth-card-wide {
+  max-width: 500px;
+}
+
+.input-with-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-toggle .text-input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: var(--text-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink-dark);
+  background: var(--surface-gray);
+}
+
+.text-input.input-error {
+  border-color: var(--red);
+  background: #fffafa;
+}
+
+.field-error {
+  font-size: 12px;
+  color: var(--red);
+  font-weight: 500;
+}
+
+.auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.auth-alert-error {
+  background: var(--red-bg);
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.auth-alert-success {
+  background: var(--green-bg);
+  color: var(--green-dark);
+  border: 1px solid #bbf7d0;
+}
+
+.auth-alert-info {
+  background: var(--warm-tint);
+  color: var(--text-warm);
+  border: 1px solid var(--warm-border);
+}
+
+.auth-links-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.auth-link {
+  color: var(--brand-gold-dark);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.auth-footer-text {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.role-switcher-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.password-rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.password-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-subtle);
+}
+
+.password-rule.met {
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.terms-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.terms-row input[type='checkbox'] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink-dark);
+  cursor: pointer;
+}
+
+.step-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.step-pill {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--surface-gray);
+  color: var(--text-subtle);
+}
+
+.step-pill.active {
+  background: var(--brand-yellow);
+  color: var(--ink-dark);
+}
+
+.step-pill.done {
+  background: var(--green-bg);
+  color: var(--green-dark);
+}
+
+@media (max-width: 520px) {
+  .role-switcher-3,
+  .password-rules {
+    grid-template-columns: 1fr;
+  }
+}
