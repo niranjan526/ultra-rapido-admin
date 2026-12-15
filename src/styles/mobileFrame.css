@@ -1,0 +1,169 @@
+.mobile-stage {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: radial-gradient(circle at top, #27272a 0%, #111827 100%);
+}
+
+.mobile-frame {
+  width: 412px;
+  height: 915px;
+  margin: auto;
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.mobile-frame-screen {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Mobile-first auth & guard containment inside 412x915 frame */
+.mobile-frame .auth-page {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 20px 16px 28px;
+  background: radial-gradient(circle at top right, rgba(253, 203, 45, 0.22), transparent 45%),
+    var(--surface);
+}
+
+.mobile-frame .auth-card {
+  width: 100%;
+  max-width: 100%;
+  margin: auto 0;
+  padding: 22px 18px;
+  border-radius: 18px;
+}
+
+.mobile-frame .auth-brand {
+  margin-bottom: 16px;
+}
+
+.mobile-frame .auth-logo {
+  width: 56px;
+  height: 56px;
+}
+
+.mobile-frame .auth-title {
+  font-size: 22px;
+}
+
+.mobile-frame .auth-subtitle {
+  font-size: 13px;
+}
+
+.mobile-frame .kpi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mobile-frame .kpi-card {
+  padding: 13px;
+  gap: 6px;
+}
+
+.mobile-frame .kpi-value {
+  font-size: 20px;
+}
+
+.mobile-frame .two-col-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+/* Contained overlays & bottom sheets (stay strictly inside 412x915 frame) */
+.mobile-frame .modal-backdrop,
+.mobile-frame .bottom-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.5);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.mobile-frame .bottom-sheet-backdrop {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.mobile-frame .bottom-sheet {
+  width: 100%;
+  background: var(--white);
+  border-radius: 22px 22px 0 0;
+  padding: 14px 18px 24px;
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 82%;
+  overflow-y: auto;
+}
+
+.bottom-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #d1d5db;
+  margin: 0 auto 2px;
+}
+
+.mobile-frame .modal-card {
+  width: 100%;
+  max-width: 100%;
+  max-height: 86%;
+  padding: 18px 16px;
+  border-radius: 16px;
+}
+
+.mobile-frame .toast-container {
+  position: absolute;
+  top: 64px;
+  left: 12px;
+  right: 12px;
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  z-index: 70;
+}
+
+@media (max-width: 459px) {
+  .mobile-stage {
+    padding: 0;
+    background: var(--surface);
+  }
+
+  .mobile-frame {
+    width: 100%;
+    max-width: 412px;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+}

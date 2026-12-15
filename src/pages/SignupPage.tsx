@@ -198,7 +198,7 @@ export function SignupPage() {
             {errors.email && <span className="field-error">{errors.email}</span>}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="auth-two-col">
             <div className="input-group">
               <label className="input-label" htmlFor="signup-phone">
                 Mobile Number
