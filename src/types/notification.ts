@@ -56,5 +56,5 @@ export interface ConfirmDialogConfig {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'danger' | 'primary';
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }

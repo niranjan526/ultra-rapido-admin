@@ -41,7 +41,11 @@ export default function PassCatalogScreen() {
 
   return (
     <SuperAdminGuard>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         {!dashboardApiService.isBackendConfigured ? (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>
@@ -90,6 +94,11 @@ export default function PassCatalogScreen() {
               />
 
               <View style={styles.list}>
+                {filteredPlans.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text style={styles.emptyText}>No pass plans match the selected filter.</Text>
+                  </View>
+                ) : null}
                 {filteredPlans.map((plan) => {
                   const draftPrice = editingPrice[plan.id] ?? String(plan.price);
                   return (
@@ -173,6 +182,11 @@ export default function PassCatalogScreen() {
               />
 
               <View style={styles.list}>
+                {filteredRoutePasses.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text style={styles.emptyText}>No route passes match the selected filter.</Text>
+                  </View>
+                ) : null}
                 {filteredRoutePasses.map((rp) => (
                   <View key={rp.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
@@ -214,6 +228,11 @@ export default function PassCatalogScreen() {
               />
 
               <View style={styles.list}>
+                {filteredDistancePasses.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text style={styles.emptyText}>No distance passes match the selected filter.</Text>
+                  </View>
+                ) : null}
                 {filteredDistancePasses.map((dp) => {
                   const pct = Math.min(
                     100,
@@ -292,7 +311,7 @@ export default function PassCatalogScreen() {
                 .map((u) => (
                   <View key={u.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
-                      <Text style={styles.kvText}>
+                      <Text style={[styles.kvText, styles.flex1]}>
                         <Text style={styles.bold}>
                           {u.passId} · {u.rideId}
                         </Text>
@@ -352,16 +371,26 @@ const styles = StyleSheet.create({
   },
   itemTitle: { fontSize: 13, fontWeight: '700', color: COLORS.inkDark },
   itemSub: { fontSize: 11, color: COLORS.textSubtle },
-  kvRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  kvText: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark },
+  kvRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  kvText: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, flexShrink: 1 },
   bold: { fontWeight: '700' },
   fuelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   priceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 12, color: COLORS.textSubtle, fontWeight: '500' },
   priceInputs: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   priceInput: {
     width: 78,

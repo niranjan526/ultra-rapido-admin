@@ -126,6 +126,7 @@ export default function OperationsDashboardScreen() {
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
       testID="dashboard-scroll"
     >
       <View style={styles.kpiGrid}>
@@ -156,7 +157,7 @@ export default function OperationsDashboardScreen() {
           {statusBreakdown.map((item) => (
             <View key={item.label} style={styles.barRow}>
               <View style={styles.barMeta}>
-                <Text style={styles.barMetaText}>{item.label}</Text>
+                <Text style={styles.barMetaLabel}>{item.label}</Text>
                 <Text style={styles.barMetaText}>
                   {item.count} / {rides.length}
                 </Text>
@@ -183,7 +184,7 @@ export default function OperationsDashboardScreen() {
           {paymentModes.map((pm) => (
             <View key={pm.mode} style={styles.barRow}>
               <View style={styles.barMeta}>
-                <Text style={styles.barMetaText}>
+                <Text style={styles.barMetaLabel}>
                   {pm.mode} ({pm.count})
                 </Text>
                 <Text style={styles.barMetaText}>₹{pm.amount.toLocaleString()}</Text>
@@ -346,7 +347,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   kpiCard: {
-    width: '48.5%',
+    width: '47%',
+    minWidth: 140,
+    flexGrow: 1,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -374,7 +377,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   kpiValue: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '700',
     color: COLORS.inkDark,
   },
@@ -405,7 +408,17 @@ const styles = StyleSheet.create({
   },
   barMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
+  },
+  barMetaLabel: {
+    flex: 1,
+    minWidth: 120,
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.inkDark,
   },
   barMetaText: {
     fontSize: 11,
@@ -462,6 +475,7 @@ const styles = StyleSheet.create({
   },
   rowActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   emptyText: {

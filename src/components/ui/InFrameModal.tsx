@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { COLORS } from '../../theme/tokens';
 
@@ -22,13 +23,18 @@ export function InFrameModal({
   children,
   testID,
 }: InFrameModalProps) {
+  const { width } = useWindowDimensions();
+  const isCompact = width <= 375;
+
   if (!visible) return null;
 
   return (
     <View
       style={[
         styles.backdrop,
-        variant === 'bottom-sheet' ? styles.backdropBottom : styles.backdropCenter,
+        variant === 'bottom-sheet'
+          ? styles.backdropBottom
+          : [styles.backdropCenter, isCompact ? styles.backdropCenterCompact : null],
       ]}
       testID={testID ?? 'in-frame-modal-backdrop'}
     >
@@ -41,12 +47,15 @@ export function InFrameModal({
       <View
         style={[
           styles.card,
-          variant === 'bottom-sheet' ? styles.bottomSheet : styles.centerCard,
+          variant === 'bottom-sheet'
+            ? [styles.bottomSheet, isCompact ? styles.bottomSheetCompact : null]
+            : [styles.centerCard, isCompact ? styles.centerCardCompact : null],
         ]}
       >
         {variant === 'bottom-sheet' ? <View style={styles.handle} /> : null}
         <ScrollView
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
           {children}
@@ -71,6 +80,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 14,
   },
+  backdropCenterCompact: {
+    padding: 10,
+  },
   backdropBottom: {
     justifyContent: 'flex-end',
     padding: 0,
@@ -91,6 +103,10 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
     padding: 16,
   },
+  centerCardCompact: {
+    padding: 13,
+    maxHeight: '88%',
+  },
   bottomSheet: {
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
@@ -99,6 +115,10 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 18,
     paddingBottom: 24,
+  },
+  bottomSheetCompact: {
+    paddingHorizontal: 14,
+    paddingBottom: 18,
   },
   handle: {
     width: 40,

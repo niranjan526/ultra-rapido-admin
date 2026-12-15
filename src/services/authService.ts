@@ -2,11 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   AuthActionResult,
   AuthUserRecord,
+  CityAdminSignupPayload,
   LoginPayload,
   PortalRole,
   PortalSession,
   ResetPasswordPayload,
-  SignupPayload,
+  SuperAdminSignupPayload,
 } from '../types/auth';
 
 const SESSION_KEY = 'ultra_rapido_auth_session_v1';
@@ -101,7 +102,11 @@ function findUserByIdentifier(
 
 function createSessionFromUser(user: AuthUserRecord, roleOverride?: PortalRole): PortalSession {
   const portalRole: PortalRole =
-    roleOverride ?? (user.accountRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN');
+    roleOverride && user.accountRole === 'SUPER_ADMIN'
+      ? roleOverride
+      : user.accountRole === 'SUPER_ADMIN'
+      ? 'SUPER_ADMIN'
+      : 'ADMIN';
   return {
     id: user.id,
     name: user.name,
@@ -183,43 +188,14 @@ export const authService = {
     };
   },
 
-  async loginDemo(role: PortalRole, email?: string): Promise<PortalSession> {
-    const users = await loadUsers();
-    const matched = email ? findUserByIdentifier(users, email) : undefined;
-    const session: PortalSession =
-      role === 'SUPER_ADMIN'
-        ? {
-            id: matched?.id ?? 'usr-super-1',
-            name: matched?.name ?? 'Arjun Malhotra',
-            email: email?.trim() || 'superadmin@ultrarapido.in',
-            phone: matched?.phone ?? '9848000001',
-            role: 'SUPER_ADMIN',
-            accountRole: 'SUPER_ADMIN',
-            zone: matched?.zone ?? 'All Cities',
-            token: `ur-demo-${Date.now()}`,
-            issuedAt: new Date().toISOString(),
-          }
-        : {
-            id: matched?.id ?? 'usr-admin-1',
-            name: matched?.name ?? 'Kiran Varma',
-            email: email?.trim() || 'kiran.admin@ultrarapido.in',
-            phone: matched?.phone ?? '9848000002',
-            role: 'ADMIN',
-            accountRole: 'ADMIN',
-            zone: matched?.zone ?? 'Hyderabad',
-            token: `ur-demo-${Date.now()}`,
-            issuedAt: new Date().toISOString(),
-          };
-    await this.persistSession(session);
-    return session;
-  },
-
-  async signup(payload: SignupPayload): Promise<AuthActionResult<AuthUserRecord>> {
+  async signupCityAdmin(
+    payload: CityAdminSignupPayload
+  ): Promise<AuthActionResult<AuthUserRecord>> {
     if (API_BASE_URL) {
-      const res = await fetch(`${API_BASE_URL}/api/auth/signup`, {
+      const res = await fetch(`${API_BASE_URL}/api/auth/admin/signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, role: 'ADMIN' }),
       });
       return (await res.json()) as AuthActionResult<AuthUserRecord>;
     }
@@ -231,14 +207,14 @@ export const authService = {
     if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
       return {
         ok: false,
-        message: 'An account with this email address is already registered.',
+        message: 'An admin account with this work email is already registered.',
       };
     }
 
     if (users.some((u) => normalizePhone(u.phone) === cleanPhone)) {
       return {
         ok: false,
-        message: 'An account with this mobile number is already registered.',
+        message: 'An admin account with this mobile number is already registered.',
       };
     }
 
@@ -248,7 +224,7 @@ export const authService = {
       email: cleanEmail,
       phone: cleanPhone,
       password: payload.password,
-      accountRole: payload.accountRole,
+      accountRole: 'ADMIN',
       zone: payload.zone.trim() || 'Hyderabad',
       createdAt: new Date().toISOString(),
     };
@@ -256,8 +232,28 @@ export const authService = {
     await saveUsers([newUser, ...users]);
     return {
       ok: true,
-      message: 'Account created successfully! You can now sign in with your credentials.',
+      message: 'City Admin account created successfully! You can now sign in.',
       data: newUser,
+    };
+  },
+
+  async signupSuperAdmin(
+    payload: SuperAdminSignupPayload
+  ): Promise<AuthActionResult<AuthUserRecord>> {
+    if (API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/api/auth/super-admin/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, role: 'SUPER_ADMIN' }),
+      });
+      return (await res.json()) as AuthActionResult<AuthUserRecord>;
+    }
+
+    // Without a connected authorization backend, never allow unverified Super Admin self-registration.
+    return {
+      ok: false,
+      message:
+        'Super Admin registration requires backend invitation verification (POST /api/auth/super-admin/signup) or provisioning by an authorized Super Admin.',
     };
   },
 

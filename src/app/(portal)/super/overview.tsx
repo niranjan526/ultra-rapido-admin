@@ -28,7 +28,11 @@ export default function SuperOverviewScreen() {
 
   return (
     <SuperAdminGuard>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <View style={styles.kpiTop}>
@@ -178,7 +182,9 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: {
-    width: '48.5%',
+    width: '47%',
+    minWidth: 140,
+    flexGrow: 1,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -186,8 +192,8 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 5,
   },
-  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kpiLabel: { fontSize: 11, fontWeight: '600', color: COLORS.textSubtle },
+  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  kpiLabel: { flex: 1, flexShrink: 1, fontSize: 11, fontWeight: '600', color: COLORS.textSubtle },
   kpiIconBox: {
     width: 28,
     height: 28,
@@ -195,7 +201,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  kpiValue: { fontSize: 19, fontWeight: '700', color: COLORS.inkDark },
+  kpiValue: { fontSize: 18, fontWeight: '700', color: COLORS.inkDark },
   kpiSub: { fontSize: 11, color: COLORS.textSubtle },
   headerRow: {
     flexDirection: 'row',
@@ -207,8 +213,14 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12, color: COLORS.textMuted },
   list: { gap: 10 },
   zoneRow: { gap: 4 },
-  zoneMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  zoneName: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark },
+  zoneMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  zoneName: { flex: 1, minWidth: 130, fontSize: 12, fontWeight: '600', color: COLORS.inkDark },
   zoneStat: { fontSize: 11, color: COLORS.textSubtle },
   barTrack: {
     height: 8,

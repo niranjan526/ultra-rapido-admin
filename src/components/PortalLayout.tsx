@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, usePathname, useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { useNotifications } from '../context/NotificationContext';
 import { COLORS } from '../theme/tokens';
@@ -68,6 +68,9 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const router = useRouter();
   const pathname = usePathname();
+  const { width, height } = useWindowDimensions();
+  const drawerWidth = Math.min(276, Math.max(240, Math.round(width * 0.8)));
+  const popoverMaxHeight = Math.min(340, Math.max(200, Math.round(height * 0.44)));
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -85,7 +88,10 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     router.push(href);
   };
 
+  const canSwitchRole = session.accountRole === 'SUPER_ADMIN';
+
   const handleSwitchRole = () => {
+    if (!canSwitchRole) return;
     const nextRole = isSuperAdmin ? 'ADMIN' : 'SUPER_ADMIN';
     switchRole(nextRole);
     if (nextRole === 'ADMIN' && pathname.startsWith('/super')) {
@@ -128,33 +134,45 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               setPopoverOpen((prev) => !prev);
             }}
           />
-          <Pressable
-            onPress={handleSwitchRole}
-            accessibilityRole="button"
-            style={[
-              styles.rolePill,
-              isSuperAdmin ? styles.rolePillSuper : styles.rolePillAdmin,
-            ]}
-          >
-            <Ionicons
-              name={isSuperAdmin ? 'ribbon-outline' : 'person-outline'}
-              size={12}
-              color={isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark}
-            />
-            <Text
+          {canSwitchRole ? (
+            <Pressable
+              onPress={handleSwitchRole}
+              accessibilityRole="button"
               style={[
-                styles.rolePillText,
-                { color: isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark },
+                styles.rolePill,
+                isSuperAdmin ? styles.rolePillSuper : styles.rolePillAdmin,
               ]}
             >
-              {isSuperAdmin ? 'SUPER' : 'ADMIN'}
-            </Text>
-          </Pressable>
+              <Ionicons
+                name={isSuperAdmin ? 'ribbon-outline' : 'person-outline'}
+                size={12}
+                color={isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark}
+              />
+              <Text
+                style={[
+                  styles.rolePillText,
+                  { color: isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark },
+                ]}
+              >
+                {isSuperAdmin ? 'SUPER' : 'ADMIN'}
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={[styles.rolePill, styles.rolePillAdmin]}>
+              <Ionicons name="person-outline" size={12} color={COLORS.blueDark} />
+              <Text style={[styles.rolePillText, { color: COLORS.blueDark }]}>ADMIN</Text>
+            </View>
+          )}
         </View>
       </View>
 
       {/* Main Screen Content */}
-      <View style={styles.contentArea}>{children}</View>
+      <KeyboardAvoidingView
+        style={styles.contentArea}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {children}
+      </KeyboardAvoidingView>
 
       {/* Fixed Bottom Navigation */}
       <View style={styles.bottomNav} testID="mobile-bottom-nav">
@@ -163,13 +181,6 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             { href: '/dashboard', path: '/dashboard', label: 'Overview', icon: 'grid-outline' },
             { href: '/rides', path: '/rides', label: 'Rides', icon: 'car-outline' },
             { href: '/captains', path: '/captains', label: 'Riders', icon: 'shield-checkmark-outline' },
-            {
-              href: '/notifications',
-              path: '/notifications',
-              label: 'Alerts',
-              icon: 'notifications-outline',
-              badge: unreadCount,
-            },
           ] as const
         ).map((tab) => {
           const active = pathname === tab.path;
@@ -185,32 +196,15 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                 size={19}
                 color={active ? COLORS.inkDark : COLORS.textSubtle}
               />
-              <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>
+              <Text
+                style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}
+                numberOfLines={1}
+              >
                 {tab.label}
               </Text>
-              {'badge' in tab && tab.badge > 0 ? (
-                <View style={styles.bottomBadge}>
-                  <Text style={styles.bottomBadgeText}>
-                    {tab.badge > 99 ? '99+' : tab.badge}
-                  </Text>
-                </View>
-              ) : null}
             </Pressable>
           );
         })}
-
-        <Pressable
-          onPress={() => {
-            setPopoverOpen(false);
-            setDrawerOpen(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="More menu"
-          style={styles.bottomNavItem}
-        >
-          <Ionicons name="menu-outline" size={20} color={COLORS.textSubtle} />
-          <Text style={styles.bottomNavLabel}>More</Text>
-        </Pressable>
       </View>
 
       {/* Notification Bell Popover (strictly inside 412x915 frame) */}
@@ -222,7 +216,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
           />
           <View style={styles.popoverCard} testID="notif-popover">
             <View style={styles.popoverHeader}>
-              <View>
+              <View style={styles.flex1}>
                 <Text style={styles.popoverTitle}>Admin Notifications</Text>
                 <Text style={styles.popoverSub}>
                   {unreadCount} unread alert{unreadCount === 1 ? '' : 's'}
@@ -238,7 +232,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               ) : null}
             </View>
 
-            <ScrollView style={styles.popoverList}>
+            <ScrollView style={[styles.popoverList, { maxHeight: popoverMaxHeight }]}>
               {recentNotifications.length === 0 ? (
                 <Text style={styles.emptyPopoverText}>No notifications yet.</Text>
               ) : (
@@ -299,7 +293,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             accessibilityRole="button"
             accessibilityLabel="Close navigation drawer"
           />
-          <View style={styles.drawer} testID="navigation-drawer">
+          <View style={[styles.drawer, { width: drawerWidth }]} testID="navigation-drawer">
             <View style={styles.drawerBrand}>
               <Image source={LOGO} style={styles.drawerLogo} resizeMode="cover" />
               <View style={styles.flex1}>
@@ -390,13 +384,15 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                 </View>
               </View>
 
-              <AppButton
-                label={`Switch to ${isSuperAdmin ? 'Admin' : 'Super Admin'}`}
-                variant="outline"
-                size="sm"
-                onPress={handleSwitchRole}
-                icon={<Ionicons name="swap-horizontal" size={14} color={COLORS.inkDark} />}
-              />
+              {canSwitchRole ? (
+                <AppButton
+                  label={`Switch to ${isSuperAdmin ? 'Admin' : 'Super Admin'}`}
+                  variant="outline"
+                  size="sm"
+                  onPress={handleSwitchRole}
+                  icon={<Ionicons name="swap-horizontal" size={14} color={COLORS.inkDark} />}
+                />
+              ) : null}
 
               <AppButton
                 label="Logout"
@@ -546,6 +542,8 @@ const styles = StyleSheet.create({
   },
   bottomNavItem: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -562,23 +560,6 @@ const styles = StyleSheet.create({
   },
   bottomNavLabelActive: {
     color: COLORS.inkDark,
-  },
-  bottomBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 14,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: 999,
-    backgroundColor: COLORS.red,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bottomBadgeText: {
-    color: COLORS.white,
-    fontSize: 9,
-    fontWeight: '700',
   },
   popoverOverlay: {
     position: 'absolute',
@@ -608,6 +589,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     padding: 12,
     backgroundColor: COLORS.warmTint,
     borderBottomWidth: 1,
@@ -685,8 +667,10 @@ const styles = StyleSheet.create({
   },
   popoverFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     padding: 10,
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,

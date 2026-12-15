@@ -55,7 +55,11 @@ export default function NotificationsScreen() {
   });
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.banner}>
         <View style={styles.bannerHeader}>
           <Ionicons name="information-circle-outline" size={14} color={COLORS.textWarm} />
@@ -107,16 +111,14 @@ export default function NotificationsScreen() {
           placeholder="Search alerts..."
         />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <FilterChips
-            options={CATEGORY_OPTIONS}
-            selected={categoryFilter}
-            onSelect={setCategoryFilter}
-            formatLabel={(cat) =>
-              cat === 'All' ? 'All Categories' : NOTIFICATION_CATEGORY_META[cat].label
-            }
-          />
-        </ScrollView>
+        <FilterChips
+          options={CATEGORY_OPTIONS}
+          selected={categoryFilter}
+          onSelect={setCategoryFilter}
+          formatLabel={(cat) =>
+            cat === 'All' ? 'All Categories' : NOTIFICATION_CATEGORY_META[cat].label
+          }
+        />
 
         {filtered.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -192,11 +194,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.warmTint,
     gap: 3,
   },
-  bannerHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  bannerTitle: { fontSize: 12, fontWeight: '700', color: COLORS.textWarm },
+  bannerHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  bannerTitle: { flex: 1, fontSize: 12, fontWeight: '700', color: COLORS.textWarm },
   bannerText: { fontSize: 11, color: COLORS.textWarm, lineHeight: 16 },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -229,8 +232,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.blue },
   notifTitle: { flex: 1, fontSize: 13, fontWeight: '700', color: COLORS.inkDark },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 },
   timeText: { fontSize: 11, color: '#9CA3AF' },
   notifMsg: { fontSize: 12, color: COLORS.textMuted, marginTop: 4, lineHeight: 17 },
-  actionsRow: { flexDirection: 'row', gap: 8 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

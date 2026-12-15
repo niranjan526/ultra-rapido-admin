@@ -1,10 +1,13 @@
 import React from 'react';
+import { useSegments } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, MOBILE_FRAME } from '../theme/tokens';
 
 export function MobileFrame({ children }: { children: React.ReactNode }) {
   const { width, height } = useWindowDimensions();
+  const segments = useSegments();
+  const isAuthRoute = segments[0] === '(auth)';
   const isDesktopWeb = Platform.OS === 'web' && width >= 460;
 
   if (isDesktopWeb) {
@@ -24,8 +27,20 @@ export function MobileFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <SafeAreaView style={styles.nativeSafeArea} edges={['top', 'bottom']}>
-      <View style={styles.nativeFrame} testID="mobile-frame">
+    <SafeAreaView
+      style={[
+        styles.nativeSafeArea,
+        { backgroundColor: isAuthRoute ? COLORS.ink : COLORS.surface },
+      ]}
+      edges={['top', 'bottom']}
+    >
+      <View
+        style={[
+          styles.nativeFrame,
+          { backgroundColor: isAuthRoute ? COLORS.ink : COLORS.surface },
+        ]}
+        testID="mobile-frame"
+      >
         <View style={styles.frameScreen}>{children}</View>
       </View>
     </SafeAreaView>
@@ -60,6 +75,7 @@ const styles = StyleSheet.create({
   },
   nativeSafeArea: {
     flex: 1,
+    width: '100%',
     backgroundColor: COLORS.surface,
     alignItems: 'center',
   },

@@ -1,9 +1,16 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import {
+  canAdminManageCaptainSuspension,
+  dashboardApiService,
+  INITIAL_CAPTAINS,
+  type CaptainActionResult,
+} from '../services/dashboardApiService';
 import { useAuth } from './AuthContext';
 import { useNotifications } from './NotificationContext';
 import type {
   AdminUserAccount,
   AuditLogEntry,
+  CaptainNonSuspendedStatus,
   CaptainRecord,
   CustomerRecord,
   PassPlanConfig,
@@ -25,12 +32,19 @@ import type { NotifyInput } from '../types/notification';
 
 interface AdminContextValue {
   session: PortalSession | null;
-  login: (role: PortalRole, email?: string) => Promise<void>;
   switchRole: (role: PortalRole) => Promise<void>;
   logout: () => Promise<void>;
 
   captains: CaptainRecord[];
-  updateCaptainKyc: (captainId: string, status: CaptainRecord['kycStatus']) => void;
+  captainActionLoadingIds: Record<string, boolean>;
+  canManageCaptainSuspension: boolean;
+  refreshCaptains: () => Promise<void>;
+  updateCaptainKyc: (
+    captainId: string,
+    status: CaptainNonSuspendedStatus
+  ) => Promise<CaptainActionResult>;
+  suspendCaptain: (captainId: string) => Promise<CaptainActionResult>;
+  unsuspendCaptain: (captainId: string) => Promise<CaptainActionResult>;
 
   customers: CustomerRecord[];
   creditCustomerWallet: (customerId: string, amount: number) => void;
@@ -85,101 +99,6 @@ interface AdminContextValue {
 }
 
 const AdminContext = createContext<AdminContextValue | null>(null);
-
-const INITIAL_CAPTAINS: CaptainRecord[] = [
-  {
-    id: 'cap-1',
-    name: 'G Lalith Sarwan',
-    phone: '+91 98480 33445',
-    vehicleType: 'Auto',
-    vehicleNumber: 'AP30AS9667',
-    model: 'Bajaj RE Compact',
-    rating: 4.6,
-    onlineStatus: 'On Trip',
-    kycStatus: 'Approved',
-    driverPassActive: true,
-    todayEarnings: 1420,
-    walletBalance: 2480,
-    zone: 'Hyderabad',
-    documents: {
-      aadhaar: true,
-      drivingLicense: true,
-      profilePhoto: true,
-      selfieWithId: true,
-      rcValid: true,
-      insuranceValid: true,
-    },
-  },
-  {
-    id: 'cap-2',
-    name: 'Rahul Sharma',
-    phone: '+91 98765 43210',
-    vehicleType: 'Bike',
-    vehicleNumber: 'AP 09 AB 1234',
-    model: 'Honda Activa',
-    rating: 4.8,
-    onlineStatus: 'Online',
-    kycStatus: 'Approved',
-    driverPassActive: true,
-    todayEarnings: 1240,
-    walletBalance: 1960,
-    zone: 'Hyderabad',
-    documents: {
-      aadhaar: true,
-      drivingLicense: true,
-      profilePhoto: true,
-      selfieWithId: true,
-      rcValid: true,
-      insuranceValid: true,
-    },
-  },
-  {
-    id: 'cap-3',
-    name: 'Suresh Kumar',
-    phone: '+91 99887 66554',
-    vehicleType: 'Maxi Cab',
-    vehicleNumber: 'TS 08 CD 4521',
-    model: 'Maruti Ertiga',
-    rating: 4.7,
-    onlineStatus: 'Offline',
-    kycStatus: 'Pending',
-    driverPassActive: false,
-    todayEarnings: 0,
-    walletBalance: 540,
-    zone: 'Hyderabad',
-    documents: {
-      aadhaar: true,
-      drivingLicense: true,
-      profilePhoto: true,
-      selfieWithId: true,
-      rcValid: true,
-      insuranceValid: false,
-    },
-  },
-  {
-    id: 'cap-4',
-    name: 'Vikram Raju',
-    phone: '+91 91234 55678',
-    vehicleType: 'Travels Van',
-    vehicleNumber: 'AP 31 XY 9001',
-    model: 'Force Traveller',
-    rating: 4.5,
-    onlineStatus: 'Offline',
-    kycStatus: 'Pending',
-    driverPassActive: false,
-    todayEarnings: 0,
-    walletBalance: 320,
-    zone: 'Visakhapatnam',
-    documents: {
-      aadhaar: true,
-      drivingLicense: true,
-      profilePhoto: true,
-      selfieWithId: false,
-      rcValid: true,
-      insuranceValid: true,
-    },
-  },
-];
 
 const INITIAL_CUSTOMERS: CustomerRecord[] = [
   {
@@ -613,10 +532,12 @@ const INITIAL_AUDIT: AuditLogEntry[] = [
 ];
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
-  const { session, login, switchRole, logout } = useAuth();
+  const { session, switchRole, logout } = useAuth();
   const { notify, seedFromRecords } = useNotifications();
 
   const [captains, setCaptains] = useState<CaptainRecord[]>(INITIAL_CAPTAINS);
+  const [captainActionLoadingIds, setCaptainActionLoadingIds] = useState<Record<string, boolean>>({});
+  const inFlightCaptainIdsRef = useRef<Set<string>>(new Set());
   const [customers, setCustomers] = useState<CustomerRecord[]>(INITIAL_CUSTOMERS);
   const [rides, setRides] = useState<RideRecord[]>(INITIAL_RIDES);
   const [safetyTickets, setSafetyTickets] = useState<SafetyTicket[]>(INITIAL_SAFETY);
@@ -720,22 +641,196 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     ]);
   };
 
-  const updateCaptainKyc = (captainId: string, status: CaptainRecord['kycStatus']) => {
-    const cap = captains.find((c) => c.id === captainId);
-    setCaptains((prev) =>
-      prev.map((c) => (c.id === captainId ? { ...c, kycStatus: status } : c))
-    );
-    if (cap) {
-      pushAudit(`Set Captain KYC to ${status}`, `${cap.name} (${cap.vehicleNumber})`);
-      notify({
-        dedupeKey: `kyc-${captainId}-${status}`,
-        category: 'rider_verification',
-        title: `Rider KYC ${status}`,
-        message: `${cap.name} (${cap.vehicleNumber}) verification marked as ${status}.`,
-        targetRoute: '/captains',
-        targetEntityId: captainId,
-        severity: status === 'Approved' ? 'success' : 'warning',
+  const refreshCaptains = async () => {
+    try {
+      const loaded = await dashboardApiService.fetchCaptains(session?.token, INITIAL_CAPTAINS);
+      setCaptains(loaded);
+    } catch {
+      // Preserve current records if backend refresh fails
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void dashboardApiService
+      .fetchCaptains(session?.token, INITIAL_CAPTAINS)
+      .then((loaded) => {
+        if (!cancelled) {
+          setCaptains(loaded);
+        }
+      })
+      .catch(() => {
+        // Preserve current records if backend fetch fails
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.token]);
+
+  const setCaptainBusy = (captainId: string, busy: boolean) => {
+    if (busy) {
+      inFlightCaptainIdsRef.current.add(captainId);
+    } else {
+      inFlightCaptainIdsRef.current.delete(captainId);
+    }
+    setCaptainActionLoadingIds((prev) => {
+      if (busy) return { ...prev, [captainId]: true };
+      const next = { ...prev };
+      delete next[captainId];
+      return next;
+    });
+  };
+
+  const canManageCaptains = canAdminManageCaptainSuspension(session, adminUsers);
+
+  const updateCaptainKyc = async (
+    captainId: string,
+    status: CaptainNonSuspendedStatus
+  ): Promise<CaptainActionResult> => {
+    if (inFlightCaptainIdsRef.current.has(captainId)) {
+      return { ok: false, message: 'An action is already in progress for this captain.' };
+    }
+    const cap = captains.find((c) => c.id === captainId);
+    setCaptainBusy(captainId, true);
+    try {
+      const result = await dashboardApiService.updateCaptainKyc(captainId, status, {
+        actor: session,
+        adminUsers,
+        fallbackCaptains: captains,
+      });
+      if (!result.ok) {
+        notify({
+          dedupeKey: `kyc-err-${captainId}-${Date.now()}`,
+          category: 'rider_verification',
+          title: 'KYC Update Failed',
+          message: result.message,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: 'critical',
+        });
+        return result;
+      }
+      if (result.captains) {
+        setCaptains(result.captains);
+      } else {
+        await refreshCaptains();
+      }
+      if (cap) {
+        pushAudit(`Set Captain KYC to ${status}`, `${cap.name} (${cap.vehicleNumber})`);
+        notify({
+          dedupeKey: `kyc-${captainId}-${status}-${Date.now()}`,
+          category: 'rider_verification',
+          title: `Rider KYC ${status}`,
+          message: `${cap.name} (${cap.vehicleNumber}) verification marked as ${status}.`,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: status === 'Approved' ? 'success' : 'warning',
+        });
+      }
+      return result;
+    } finally {
+      setCaptainBusy(captainId, false);
+    }
+  };
+
+  const suspendCaptain = async (captainId: string): Promise<CaptainActionResult> => {
+    if (inFlightCaptainIdsRef.current.has(captainId)) {
+      return { ok: false, message: 'An action is already in progress for this captain.' };
+    }
+    const cap = captains.find((c) => c.id === captainId);
+    setCaptainBusy(captainId, true);
+    try {
+      const result = await dashboardApiService.suspendCaptain(captainId, {
+        actor: session,
+        adminUsers,
+        fallbackCaptains: captains,
+      });
+      if (!result.ok) {
+        notify({
+          dedupeKey: `suspend-err-${captainId}-${Date.now()}`,
+          category: 'rider_verification',
+          title: 'Suspension Failed',
+          message: result.message,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: 'critical',
+        });
+        return result;
+      }
+      if (result.captains) {
+        setCaptains(result.captains);
+      } else {
+        await refreshCaptains();
+      }
+      if (cap) {
+        pushAudit(
+          `Suspended Captain account (was ${cap.kycStatus})`,
+          `${cap.name} (${cap.vehicleNumber})`
+        );
+        notify({
+          dedupeKey: `suspend-${captainId}-${Date.now()}`,
+          category: 'rider_verification',
+          title: 'Captain Suspended',
+          message: `${cap.name} (${cap.vehicleNumber}) has been suspended.`,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: 'success',
+        });
+      }
+      return result;
+    } finally {
+      setCaptainBusy(captainId, false);
+    }
+  };
+
+  const unsuspendCaptain = async (captainId: string): Promise<CaptainActionResult> => {
+    if (inFlightCaptainIdsRef.current.has(captainId)) {
+      return { ok: false, message: 'An action is already in progress for this captain.' };
+    }
+    const cap = captains.find((c) => c.id === captainId);
+    setCaptainBusy(captainId, true);
+    try {
+      const result = await dashboardApiService.unsuspendCaptain(captainId, {
+        actor: session,
+        adminUsers,
+        fallbackCaptains: captains,
+      });
+      if (!result.ok) {
+        notify({
+          dedupeKey: `unsuspend-err-${captainId}-${Date.now()}`,
+          category: 'rider_verification',
+          title: 'Restoration Failed',
+          message: result.message,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: 'critical',
+        });
+        return result;
+      }
+      if (result.captains) {
+        setCaptains(result.captains);
+      } else {
+        await refreshCaptains();
+      }
+      const restoredLabel = result.captain?.kycStatus ?? cap?.previousKycStatus ?? 'Pending';
+      if (cap) {
+        pushAudit(
+          `Removed Captain suspension (restored to ${restoredLabel})`,
+          `${cap.name} (${cap.vehicleNumber})`
+        );
+        notify({
+          dedupeKey: `unsuspend-${captainId}-${Date.now()}`,
+          category: 'rider_verification',
+          title: 'Suspension Removed',
+          message: `${cap.name} (${cap.vehicleNumber}) restored to ${restoredLabel}.`,
+          targetRoute: '/captains',
+          targetEntityId: captainId,
+          severity: 'success',
+        });
+      }
+      return result;
+    } finally {
+      setCaptainBusy(captainId, false);
     }
   };
 
@@ -1045,11 +1140,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     <AdminContext.Provider
       value={{
         session,
-        login,
         switchRole,
         logout,
         captains,
+        captainActionLoadingIds,
+        canManageCaptainSuspension: canManageCaptains,
+        refreshCaptains,
         updateCaptainKyc,
+        suspendCaptain,
+        unsuspendCaptain,
         customers,
         creditCustomerWallet,
         toggleCustomerFlag,

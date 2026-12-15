@@ -67,7 +67,11 @@ export default function FinancePayoutsScreen() {
   return (
     <SuperAdminGuard>
       <View style={styles.screen}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.kpiGrid}>
             <View style={styles.kpiCard}>
               <View style={styles.kpiTop}>
@@ -182,6 +186,11 @@ export default function FinancePayoutsScreen() {
             <FilterChips options={TXN_FILTERS} selected={txnFilter} onSelect={setTxnFilter} />
 
             <View style={styles.list}>
+              {filteredTxns.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyText}>No transactions match the selected filter.</Text>
+                </View>
+              ) : null}
               {filteredTxns.map((txn) => (
                 <View key={txn.id} style={styles.itemCard}>
                   <View style={styles.itemTop}>
@@ -284,7 +293,9 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: {
-    width: '48.5%',
+    width: '47%',
+    minWidth: 140,
+    flexGrow: 1,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -292,8 +303,8 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 5,
   },
-  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kpiLabel: { fontSize: 11, fontWeight: '600', color: COLORS.textSubtle },
+  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  kpiLabel: { flex: 1, flexShrink: 1, fontSize: 11, fontWeight: '600', color: COLORS.textSubtle },
   kpiIconBox: {
     width: 28,
     height: 28,
@@ -301,7 +312,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  kpiValue: { fontSize: 19, fontWeight: '700', color: COLORS.inkDark },
+  kpiValue: { fontSize: 18, fontWeight: '700', color: COLORS.inkDark },
   kpiSub: { fontSize: 11, color: COLORS.textSubtle },
   title: { fontSize: 15, fontWeight: '700', color: COLORS.inkDark },
   subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
@@ -323,7 +334,22 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 13, fontWeight: '700', color: COLORS.inkDark },
   upiText: { fontSize: 11, color: COLORS.textMuted, fontFamily: 'monospace' },
   itemSub: { fontSize: 11, color: COLORS.textSubtle },
-  kvRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kvRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 12, color: COLORS.textSubtle, fontWeight: '500' },
   amountText: { fontSize: 15, fontWeight: '700', color: COLORS.inkDark },
   amountSmall: { fontSize: 14, fontWeight: '700', color: COLORS.inkDark },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -344,7 +370,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  detailCell: { width: '47%' },
+  detailCell: { width: '47%', minWidth: 120, flexGrow: 1 },
   detailLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSubtle },
   detailValue: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, marginTop: 2 },
 });

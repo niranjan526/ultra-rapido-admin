@@ -1,6 +1,5 @@
-import { Slot } from 'expo-router';
+import { Redirect, Slot } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AuthRequiredGate } from '../../components/AuthRequiredGate';
 import { PortalLayout } from '../../components/PortalLayout';
 import { AdminProvider } from '../../context/AdminContext';
 import { useAuth } from '../../context/AuthContext';
@@ -19,11 +18,7 @@ export default function PortalGroupLayout() {
   }
 
   if (!session) {
-    return <AuthRequiredGate />;
-  }
-
-  if (session.accountRole === 'CUSTOMER') {
-    return <AuthRequiredGate isCustomerBlocked />;
+    return <Redirect href="/login" />;
   }
 
   return (

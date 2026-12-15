@@ -52,7 +52,11 @@ export default function PricingEngineScreen() {
 
   return (
     <SuperAdminGuard>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View style={styles.headerRow}>
             <View style={styles.flex1}>
@@ -208,9 +212,10 @@ const styles = StyleSheet.create({
   itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.inkDark },
   twoCol: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  halfCol: { width: '48.5%' },
+  halfCol: { width: '47%', minWidth: 120, flexGrow: 1 },
   promoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,

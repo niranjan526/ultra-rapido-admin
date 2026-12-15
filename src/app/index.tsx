@@ -1,6 +1,5 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { AuthRequiredGate } from '../components/AuthRequiredGate';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/tokens';
 
@@ -17,10 +16,6 @@ export default function IndexScreen() {
 
   if (!session) {
     return <Redirect href="/login" />;
-  }
-
-  if (session.accountRole === 'CUSTOMER') {
-    return <AuthRequiredGate isCustomerBlocked />;
   }
 
   return <Redirect href="/dashboard" />;

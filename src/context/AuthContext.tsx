@@ -3,20 +3,21 @@ import { authService } from '../services/authService';
 import type {
   AuthActionResult,
   AuthUserRecord,
+  CityAdminSignupPayload,
   LoginPayload,
   PortalRole,
   PortalSession,
   ResetPasswordPayload,
-  SignupPayload,
+  SuperAdminSignupPayload,
 } from '../types/auth';
 
 interface AuthContextValue {
   session: PortalSession | null;
   isHydrated: boolean;
   isAuthenticated: boolean;
-  login: (role: PortalRole, email?: string) => Promise<void>;
   loginWithCredentials: (payload: LoginPayload) => Promise<AuthActionResult<PortalSession>>;
-  signup: (payload: SignupPayload) => Promise<AuthActionResult<AuthUserRecord>>;
+  signupCityAdmin: (payload: CityAdminSignupPayload) => Promise<AuthActionResult<AuthUserRecord>>;
+  signupSuperAdmin: (payload: SuperAdminSignupPayload) => Promise<AuthActionResult<AuthUserRecord>>;
   requestPasswordResetOtp: (
     identifier: string
   ) => Promise<AuthActionResult<{ devOtpPreview: string; maskedTarget: string }>>;
@@ -44,11 +45,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (role: PortalRole, email?: string) => {
-    const next = await authService.loginDemo(role, email);
-    setSession(next);
-  };
-
   const loginWithCredentials = async (payload: LoginPayload) => {
     const result = await authService.login(payload);
     if (result.ok && result.data) {
@@ -57,8 +53,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return result;
   };
 
-  const signup = async (payload: SignupPayload) => {
-    return authService.signup(payload);
+  const signupCityAdmin = async (payload: CityAdminSignupPayload) => {
+    return authService.signupCityAdmin(payload);
+  };
+
+  const signupSuperAdmin = async (payload: SuperAdminSignupPayload) => {
+    return authService.signupSuperAdmin(payload);
   };
 
   const requestPasswordResetOtp = async (identifier: string) => {
@@ -74,8 +74,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchRole = async (role: PortalRole) => {
-    if (!session) {
-      await login(role);
+    if (!session) return;
+    if (role === 'SUPER_ADMIN' && session.accountRole !== 'SUPER_ADMIN') {
       return;
     }
     const updated: PortalSession = {
@@ -97,9 +97,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session,
         isHydrated,
         isAuthenticated: Boolean(session),
-        login,
         loginWithCredentials,
-        signup,
+        signupCityAdmin,
+        signupSuperAdmin,
         requestPasswordResetOtp,
         verifyResetOtp,
         resetPassword,

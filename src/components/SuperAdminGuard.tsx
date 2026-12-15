@@ -14,6 +14,7 @@ export function SuperAdminGuard({ children }: { children: React.ReactNode }) {
   if (!session) return null;
 
   if (session.role !== 'SUPER_ADMIN') {
+    const canSwitchBackToSuper = session.accountRole === 'SUPER_ADMIN';
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <AppCard style={styles.card}>
@@ -33,14 +34,16 @@ export function SuperAdminGuard({ children }: { children: React.ReactNode }) {
               onPress={() => router.replace('/dashboard')}
               style={styles.flex1}
             />
-            <AppButton
-              label="Switch to Super Admin"
-              variant="primary"
-              size="sm"
-              onPress={() => switchRole('SUPER_ADMIN')}
-              icon={<Ionicons name="ribbon-outline" size={14} color={COLORS.inkDark} />}
-              style={styles.flex1}
-            />
+            {canSwitchBackToSuper ? (
+              <AppButton
+                label="Switch to Super Admin"
+                variant="primary"
+                size="sm"
+                onPress={() => switchRole('SUPER_ADMIN')}
+                icon={<Ionicons name="ribbon-outline" size={14} color={COLORS.inkDark} />}
+                style={styles.flex1}
+              />
+            ) : null}
           </View>
         </AppCard>
       </ScrollView>
@@ -83,11 +86,13 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     width: '100%',
     marginTop: 4,
   },
   flex1: {
     flex: 1,
+    minWidth: 130,
   },
 });

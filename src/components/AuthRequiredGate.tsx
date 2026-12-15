@@ -1,61 +1,34 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/tokens';
 import { AppButton } from './ui/AppButton';
 import { AppCard } from './ui/AppCard';
 
 const LOGO = require('../../assets/ultra-logo.png');
 
-export function AuthRequiredGate({ isCustomerBlocked = false }: { isCustomerBlocked?: boolean }) {
-  const { session, logout } = useAuth();
+export function AuthRequiredGate() {
   const router = useRouter();
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <AppCard style={styles.card}>
         <Image source={LOGO} style={styles.logo} resizeMode="cover" />
-        <View
-          style={[
-            styles.iconBox,
-            { backgroundColor: isCustomerBlocked ? COLORS.redBg : COLORS.warmTint },
-          ]}
-        >
-          <Ionicons
-            name={isCustomerBlocked ? 'shield-outline' : 'lock-closed-outline'}
-            size={24}
-            color={isCustomerBlocked ? COLORS.red : COLORS.brandGoldDark}
-          />
+        <View style={styles.iconBox}>
+          <Ionicons name="lock-closed-outline" size={24} color={COLORS.brandGoldDark} />
         </View>
-        <Text style={styles.title}>
-          {isCustomerBlocked ? 'Admin Portal Access Restricted' : 'Authentication Required'}
-        </Text>
+        <Text style={styles.title}>Authentication Required</Text>
         <Text style={styles.desc}>
-          {isCustomerBlocked
-            ? `Signed in as ${session?.name ?? ''} (${session?.email ?? ''}) with a Customer account. Admin Operations routes require an authorized staff account.`
-            : 'Protected dashboard routes require an active authenticated staff session. Sign in via the Authentication module to continue.'}
+          Protected dashboard routes require an active authenticated administrator session. Sign in
+          to continue.
         </Text>
-        {isCustomerBlocked ? (
-          <AppButton
-            label="Sign Out & Switch Account"
-            variant="dark"
-            size="lg"
-            onPress={async () => {
-              await logout();
-              router.replace('/login' as never);
-            }}
-            icon={<Ionicons name="log-out-outline" size={16} color={COLORS.white} />}
-          />
-        ) : (
-          <AppButton
-            label="Go to Sign In"
-            variant="primary"
-            size="lg"
-            onPress={() => router.replace('/login' as never)}
-            icon={<Ionicons name="log-in-outline" size={16} color={COLORS.inkDark} />}
-          />
-        )}
+        <AppButton
+          label="Go to Sign In"
+          variant="primary"
+          size="lg"
+          onPress={() => router.replace('/login')}
+          icon={<Ionicons name="log-in-outline" size={16} color={COLORS.inkDark} />}
+        />
       </AppCard>
     </ScrollView>
   );
@@ -84,6 +57,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
+    backgroundColor: COLORS.warmTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

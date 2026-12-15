@@ -35,7 +35,11 @@ export default function SafetySupportScreen() {
   };
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+    >
       <AppCard>
         <View style={styles.headerRow}>
           <View style={styles.flex1}>
@@ -58,10 +62,15 @@ export default function SafetySupportScreen() {
         <FilterChips options={TICKET_FILTERS} selected={filter} onSelect={setFilter} />
 
         <View style={styles.list}>
+          {filtered.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>No safety tickets match the selected filter.</Text>
+            </View>
+          ) : null}
           {filtered.map((ticket) => (
             <View key={ticket.id} style={styles.itemCard}>
               <View style={styles.itemTop}>
-                <View>
+                <View style={styles.flex1}>
                   <Text style={styles.itemTitle}>{ticket.id}</Text>
                   <Text style={styles.itemSub}>{ticket.createdAt}</Text>
                 </View>
@@ -140,16 +149,32 @@ const styles = StyleSheet.create({
   },
   itemTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 8,
   },
   itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.inkDark },
   itemSub: { fontSize: 11, color: '#9CA3AF' },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    flexShrink: 1,
+    gap: 4,
+  },
   reporterText: { fontSize: 12, color: COLORS.inkDark },
   bold: { fontWeight: '700' },
   category: { fontSize: 13, fontWeight: '600', color: COLORS.inkDark },
   desc: { fontSize: 12, color: COLORS.textMuted, marginTop: 2, lineHeight: 17 },
-  actionsRow: { flexDirection: 'row', gap: 8 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 12, color: COLORS.textSubtle, fontWeight: '500' },
 });

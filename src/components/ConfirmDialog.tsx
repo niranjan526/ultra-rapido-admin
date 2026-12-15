@@ -1,20 +1,42 @@
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNotifications } from '../context/NotificationContext';
 import { COLORS } from '../theme/tokens';
+import type { ConfirmDialogConfig } from '../types/notification';
 import { AppButton } from './ui/AppButton';
 import { InFrameModal } from './ui/InFrameModal';
 
-export function ConfirmDialog() {
-  const { confirmDialog, closeConfirmDialog } = useNotifications();
+function ConfirmDialogContent({
+  config,
+  onClose,
+}: {
+  config: ConfirmDialogConfig;
+  onClose: () => void;
+}) {
+  const [submitting, setSubmitting] = useState(false);
+  const isDanger = config.tone === 'danger';
 
-  if (!confirmDialog) return null;
-  const isDanger = confirmDialog.tone === 'danger';
+  const handleClose = () => {
+    if (submitting) return;
+    onClose();
+  };
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await config.onConfirm();
+    } finally {
+      setSubmitting(false);
+      onClose();
+    }
+  };
 
   return (
     <InFrameModal
-      visible={Boolean(confirmDialog)}
-      onClose={closeConfirmDialog}
+      visible
+      onClose={handleClose}
       variant="center"
       testID="confirm-dialog-backdrop"
     >
@@ -31,31 +53,44 @@ export function ConfirmDialog() {
             color={isDanger ? COLORS.red : COLORS.amberText}
           />
         </View>
-        <Text style={styles.title}>{confirmDialog.title}</Text>
+        <Text style={styles.title}>{config.title}</Text>
       </View>
 
-      <Text style={styles.message}>{confirmDialog.message}</Text>
+      <Text style={styles.message}>{config.message}</Text>
 
       <View style={styles.actions}>
         <AppButton
-          label={confirmDialog.cancelLabel ?? 'Cancel'}
+          label={config.cancelLabel ?? 'Cancel'}
           variant="outline"
           size="sm"
-          onPress={closeConfirmDialog}
+          disabled={submitting}
+          onPress={handleClose}
           style={styles.flex1}
         />
         <AppButton
-          label={confirmDialog.confirmLabel ?? 'Confirm'}
+          label={config.confirmLabel ?? 'Confirm'}
           variant={isDanger ? 'danger' : 'primary'}
           size="sm"
-          onPress={() => {
-            confirmDialog.onConfirm();
-            closeConfirmDialog();
-          }}
+          loading={submitting}
+          disabled={submitting}
+          onPress={handleConfirm}
           style={styles.flex1}
         />
       </View>
     </InFrameModal>
+  );
+}
+
+export function ConfirmDialog() {
+  const { confirmDialog, closeConfirmDialog } = useNotifications();
+
+  if (!confirmDialog) return null;
+  return (
+    <ConfirmDialogContent
+      key={`${confirmDialog.title}-${confirmDialog.message}`}
+      config={confirmDialog}
+      onClose={closeConfirmDialog}
+    />
   );
 }
 

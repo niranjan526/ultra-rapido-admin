@@ -67,7 +67,11 @@ export default function PlatformSettingsScreen() {
 
   return (
     <SuperAdminGuard>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View style={styles.headerRow}>
             <View style={styles.flex1}>

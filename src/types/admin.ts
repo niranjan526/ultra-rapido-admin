@@ -21,6 +21,19 @@ export interface KycDocuments {
   insuranceValid: boolean;
 }
 
+export type CaptainAccountStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
+export type CaptainNonSuspendedStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export interface CaptainSuspensionEntry {
+  id: string;
+  action: 'Suspended' | 'Suspension Removed';
+  previousStatus: CaptainNonSuspendedStatus;
+  resultingStatus: CaptainAccountStatus;
+  actorName: string;
+  actorRole: PortalRole;
+  timestamp: string;
+}
+
 export interface CaptainRecord {
   id: string;
   name: string;
@@ -30,7 +43,11 @@ export interface CaptainRecord {
   model: string;
   rating: number;
   onlineStatus: 'Online' | 'Offline' | 'On Trip';
-  kycStatus: 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
+  kycStatus: CaptainAccountStatus;
+  previousKycStatus?: CaptainNonSuspendedStatus;
+  suspendedAt?: string;
+  suspendedBy?: string;
+  suspensionHistory?: CaptainSuspensionEntry[];
   driverPassActive: boolean;
   todayEarnings: number;
   walletBalance: number;

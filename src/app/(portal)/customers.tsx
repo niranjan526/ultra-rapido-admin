@@ -56,7 +56,11 @@ export default function CustomersScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View>
             <Text style={styles.title}>Customers, Passes &amp; Wallets</Text>
@@ -74,6 +78,11 @@ export default function CustomersScreen() {
           <FilterChips options={STATUS_FILTERS} selected={statusFilter} onSelect={setStatusFilter} />
 
           <View style={styles.list}>
+            {filtered.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>No customers match the selected filters.</Text>
+              </View>
+            ) : null}
             {filtered.map((cust) => (
               <View key={cust.id} style={styles.itemCard}>
                 <View style={styles.itemTop}>
@@ -192,7 +201,7 @@ export default function CustomersScreen() {
                 {customerRides.map((r) => (
                   <View key={r.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
-                      <Text style={styles.boldText}>
+                      <Text style={[styles.boldText, styles.flex1]}>
                         {r.id} · ₹{r.fare} ({r.paymentMode})
                       </Text>
                       <StatusBadge label={r.status} tone="gray" />
@@ -237,10 +246,21 @@ const styles = StyleSheet.create({
   itemSub: { fontSize: 11, color: COLORS.textSubtle },
   kvRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
-  kvText: { fontSize: 12, color: COLORS.inkDark },
+  kvText: { fontSize: 12, color: COLORS.inkDark, flexShrink: 1 },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 12, color: COLORS.textSubtle, fontWeight: '500' },
   walletText: { fontSize: 14, fontWeight: '700', color: COLORS.inkDark },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   modalHeader: {
@@ -260,7 +280,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  detailCell: { width: '47%' },
+  detailCell: { width: '47%', minWidth: 120, flexGrow: 1 },
   detailLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSubtle },
   detailValue: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, marginTop: 2 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: COLORS.inkDark },

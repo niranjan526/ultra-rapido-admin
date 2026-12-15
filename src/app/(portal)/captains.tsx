@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
@@ -28,14 +28,30 @@ const AVAILABILITY_FILTERS: readonly ('All' | CaptainRecord['onlineStatus'])[] =
 ];
 
 export default function CaptainsKycScreen() {
-  const { captains, rides, updateCaptainKyc } = useAdmin();
+  const {
+    captains,
+    rides,
+    captainActionLoadingIds,
+    canManageCaptainSuspension,
+    updateCaptainKyc,
+    suspendCaptain,
+    unsuspendCaptain,
+  } = useAdmin();
   const { confirmAction } = useNotifications();
   const [filter, setFilter] = useState<'All' | CaptainRecord['kycStatus']>('All');
   const [availabilityFilter, setAvailabilityFilter] = useState<
     'All' | CaptainRecord['onlineStatus']
   >('All');
   const [search, setSearch] = useState('');
-  const [selectedCaptain, setSelectedCaptain] = useState<CaptainRecord | null>(null);
+  const [selectedCaptainId, setSelectedCaptainId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const selectedCaptain = selectedCaptainId
+    ? captains.find((c) => c.id === selectedCaptainId) ?? null
+    : null;
 
   const filtered = captains.filter((c) => {
     const matchesKyc = filter === 'All' || c.kycStatus === filter;
@@ -44,6 +60,7 @@ export default function CaptainsKycScreen() {
     const matchesQuery =
       !q ||
       c.name.toLowerCase().includes(q) ||
+      c.phone.toLowerCase().includes(q) ||
       c.vehicleNumber.toLowerCase().includes(q) ||
       c.zone.toLowerCase().includes(q);
     return matchesKyc && matchesAvail && matchesQuery;
@@ -55,16 +72,53 @@ export default function CaptainsKycScreen() {
     return 'red';
   };
 
-  const handleSensitiveKyc = (cap: CaptainRecord, nextStatus: 'Rejected' | 'Suspended') => {
+  const handleApproveKyc = async (cap: CaptainRecord) => {
+    if (captainActionLoadingIds[cap.id]) return;
+    const res = await updateCaptainKyc(cap.id, 'Approved');
+    setFeedback({ tone: res.ok ? 'success' : 'error', message: res.message });
+  };
+
+  const handleRejectKyc = (cap: CaptainRecord) => {
+    if (captainActionLoadingIds[cap.id]) return;
     confirmAction({
-      title: `${nextStatus === 'Rejected' ? 'Reject' : 'Suspend'} ${cap.name}?`,
-      message:
-        nextStatus === 'Rejected'
-          ? `Rejecting KYC will prevent ${cap.name} (${cap.vehicleNumber}) from going online.`
-          : `Suspending ${cap.name} will revoke active dispatch eligibility until re-approved.`,
-      confirmLabel: nextStatus === 'Rejected' ? 'Reject KYC' : 'Suspend Rider',
+      title: `Reject ${cap.name}?`,
+      message: `Rejecting KYC will prevent ${cap.name} (${cap.vehicleNumber}) from going online.`,
+      confirmLabel: 'Reject KYC',
       tone: 'danger',
-      onConfirm: () => updateCaptainKyc(cap.id, nextStatus),
+      onConfirm: async () => {
+        const res = await updateCaptainKyc(cap.id, 'Rejected');
+        setFeedback({ tone: res.ok ? 'success' : 'error', message: res.message });
+      },
+    });
+  };
+
+  const handleSuspendCaptain = (cap: CaptainRecord) => {
+    if (!canManageCaptainSuspension || captainActionLoadingIds[cap.id]) return;
+    confirmAction({
+      title: 'Suspend Captain?',
+      message: 'Are you sure you want to suspend this captain?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Confirm Suspend',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await suspendCaptain(cap.id);
+        setFeedback({ tone: res.ok ? 'success' : 'error', message: res.message });
+      },
+    });
+  };
+
+  const handleRemoveSuspension = (cap: CaptainRecord) => {
+    if (!canManageCaptainSuspension || captainActionLoadingIds[cap.id]) return;
+    confirmAction({
+      title: 'Remove Suspension?',
+      message: "Are you sure you want to restore this captain's account?",
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Remove Suspension',
+      tone: 'primary',
+      onConfirm: async () => {
+        const res = await unsuspendCaptain(cap.id);
+        setFeedback({ tone: res.ok ? 'success' : 'error', message: res.message });
+      },
     });
   };
 
@@ -74,7 +128,11 @@ export default function CaptainsKycScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View style={styles.headerRow}>
             <View style={styles.flex1}>
@@ -104,107 +162,174 @@ export default function CaptainsKycScreen() {
             onSelect={setAvailabilityFilter}
           />
 
+          {feedback ? (
+            <View
+              style={[
+                styles.feedbackBanner,
+                feedback.tone === 'success' ? styles.feedbackSuccess : styles.feedbackError,
+              ]}
+              testID="captain-action-feedback"
+            >
+              <Ionicons
+                name={feedback.tone === 'success' ? 'checkmark-circle' : 'alert-circle'}
+                size={15}
+                color={feedback.tone === 'success' ? COLORS.greenDark : COLORS.red}
+              />
+              <Text
+                style={[
+                  styles.feedbackText,
+                  feedback.tone === 'success'
+                    ? styles.feedbackTextSuccess
+                    : styles.feedbackTextError,
+                ]}
+              >
+                {feedback.message}
+              </Text>
+              <Pressable
+                onPress={() => setFeedback(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss feedback"
+              >
+                <Ionicons name="close" size={14} color={COLORS.textSubtle} />
+              </Pressable>
+            </View>
+          ) : null}
+
           <View style={styles.list}>
-            {filtered.map((cap) => (
-              <View key={cap.id} style={styles.itemCard}>
-                <View style={styles.itemTop}>
-                  <View style={styles.flex1}>
-                    <Text style={styles.itemTitle}>{cap.name}</Text>
+            {filtered.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>No captains match the selected filters.</Text>
+              </View>
+            ) : null}
+            {filtered.map((cap) => {
+              const isSuspended = cap.kycStatus === 'Suspended';
+              const isProcessing = Boolean(captainActionLoadingIds[cap.id]);
+
+              return (
+                <View key={cap.id} style={styles.itemCard} testID={`captain-card-${cap.id}`}>
+                  <View style={styles.itemTop}>
+                    <View style={styles.flex1}>
+                      <Text style={styles.itemTitle}>{cap.name}</Text>
+                      <Text style={styles.itemSub}>
+                        {cap.phone} · {cap.zone}
+                      </Text>
+                    </View>
+                    <StatusBadge label={cap.kycStatus} tone={kycTone(cap.kycStatus)} />
+                  </View>
+
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvText}>
+                      <Text style={styles.bold}>{cap.vehicleType}</Text> · {cap.model} (
+                      {cap.vehicleNumber})
+                    </Text>
+                    <View style={styles.ratingRow}>
+                      <Ionicons name="star" size={12} color={COLORS.brandYellow} />
+                      <Text style={styles.kvText}>{cap.rating}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.docsRow}>
+                    {[
+                      { label: 'Aadhaar', ok: cap.documents.aadhaar },
+                      { label: 'DL', ok: cap.documents.drivingLicense },
+                      { label: 'Selfie+ID', ok: cap.documents.selfieWithId },
+                      { label: 'RC', ok: cap.documents.rcValid },
+                      { label: 'Insurance', ok: cap.documents.insuranceValid },
+                    ].map((doc) => (
+                      <StatusBadge
+                        key={doc.label}
+                        label={`${doc.ok ? '✓' : '✗'} ${doc.label}`}
+                        tone={doc.ok ? 'green' : 'red'}
+                      />
+                    ))}
+                  </View>
+
+                  <View style={styles.kvRow}>
+                    <StatusBadge
+                      label={cap.driverPassActive ? '₹29 Zero-Comm Active' : 'No ₹29 Pass'}
+                      tone={cap.driverPassActive ? 'blue' : 'gray'}
+                    />
                     <Text style={styles.itemSub}>
-                      {cap.phone} · {cap.zone}
+                      Today ₹{cap.todayEarnings} · Wallet ₹{cap.walletBalance}
                     </Text>
                   </View>
-                  <StatusBadge label={cap.kycStatus} tone={kycTone(cap.kycStatus)} />
-                </View>
 
-                <View style={styles.kvRow}>
-                  <Text style={styles.kvText}>
-                    <Text style={styles.bold}>{cap.vehicleType}</Text> · {cap.model} (
-                    {cap.vehicleNumber})
-                  </Text>
-                  <View style={styles.ratingRow}>
-                    <Ionicons name="star" size={12} color={COLORS.brandYellow} />
-                    <Text style={styles.kvText}>{cap.rating}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.docsRow}>
-                  {[
-                    { label: 'Aadhaar', ok: cap.documents.aadhaar },
-                    { label: 'DL', ok: cap.documents.drivingLicense },
-                    { label: 'Selfie+ID', ok: cap.documents.selfieWithId },
-                    { label: 'RC', ok: cap.documents.rcValid },
-                    { label: 'Insurance', ok: cap.documents.insuranceValid },
-                  ].map((doc) => (
-                    <StatusBadge
-                      key={doc.label}
-                      label={`${doc.ok ? '✓' : '✗'} ${doc.label}`}
-                      tone={doc.ok ? 'green' : 'red'}
-                    />
-                  ))}
-                </View>
-
-                <View style={styles.kvRow}>
-                  <StatusBadge
-                    label={cap.driverPassActive ? '₹29 Zero-Comm Active' : 'No ₹29 Pass'}
-                    tone={cap.driverPassActive ? 'blue' : 'gray'}
-                  />
-                  <Text style={styles.itemSub}>
-                    Today ₹{cap.todayEarnings} · Wallet ₹{cap.walletBalance}
-                  </Text>
-                </View>
-
-                <View style={styles.actionsRow}>
-                  <AppButton
-                    label="Details"
-                    variant="outline"
-                    size="sm"
-                    onPress={() => setSelectedCaptain(cap)}
-                    icon={<Ionicons name="eye-outline" size={13} color={COLORS.inkDark} />}
-                  />
-                  {cap.kycStatus !== 'Approved' ? (
+                  <View style={styles.actionsRow}>
                     <AppButton
-                      label="Approve"
-                      variant="success"
-                      size="sm"
-                      onPress={() => updateCaptainKyc(cap.id, 'Approved')}
-                      icon={
-                        <Ionicons
-                          name="checkmark-circle-outline"
-                          size={13}
-                          color={COLORS.greenDark}
-                        />
-                      }
-                    />
-                  ) : null}
-                  {cap.kycStatus === 'Pending' ? (
-                    <AppButton
-                      label="Reject"
-                      variant="danger"
-                      size="sm"
-                      onPress={() => handleSensitiveKyc(cap, 'Rejected')}
-                      icon={<Ionicons name="close-circle-outline" size={13} color={COLORS.red} />}
-                    />
-                  ) : null}
-                  {cap.kycStatus === 'Approved' ? (
-                    <AppButton
-                      label="Suspend"
+                      label="Details"
                       variant="outline"
                       size="sm"
-                      onPress={() => handleSensitiveKyc(cap, 'Suspended')}
-                      icon={<Ionicons name="ban-outline" size={13} color={COLORS.inkDark} />}
+                      onPress={() => setSelectedCaptainId(cap.id)}
+                      icon={<Ionicons name="eye-outline" size={13} color={COLORS.inkDark} />}
                     />
-                  ) : null}
+                    {isSuspended ? (
+                      canManageCaptainSuspension ? (
+                        <AppButton
+                          label={isProcessing ? 'Restoring...' : 'Remove Suspension'}
+                          variant="success"
+                          size="sm"
+                          loading={isProcessing}
+                          disabled={isProcessing}
+                          onPress={() => handleRemoveSuspension(cap)}
+                          icon={
+                            <Ionicons name="refresh-outline" size={13} color={COLORS.greenDark} />
+                          }
+                        />
+                      ) : null
+                    ) : (
+                      <>
+                        {cap.kycStatus !== 'Approved' ? (
+                          <AppButton
+                            label="Approve"
+                            variant="success"
+                            size="sm"
+                            disabled={isProcessing}
+                            onPress={() => void handleApproveKyc(cap)}
+                            icon={
+                              <Ionicons
+                                name="checkmark-circle-outline"
+                                size={13}
+                                color={COLORS.greenDark}
+                              />
+                            }
+                          />
+                        ) : null}
+                        {cap.kycStatus === 'Pending' ? (
+                          <AppButton
+                            label="Reject"
+                            variant="danger"
+                            size="sm"
+                            disabled={isProcessing}
+                            onPress={() => handleRejectKyc(cap)}
+                            icon={
+                              <Ionicons name="close-circle-outline" size={13} color={COLORS.red} />
+                            }
+                          />
+                        ) : null}
+                        {canManageCaptainSuspension ? (
+                          <AppButton
+                            label={isProcessing ? 'Suspending...' : 'Suspend'}
+                            variant="outline"
+                            size="sm"
+                            loading={isProcessing}
+                            disabled={isProcessing}
+                            onPress={() => handleSuspendCaptain(cap)}
+                            icon={<Ionicons name="ban-outline" size={13} color={COLORS.red} />}
+                          />
+                        ) : null}
+                      </>
+                    )}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </AppCard>
       </ScrollView>
 
       <InFrameModal
         visible={Boolean(selectedCaptain)}
-        onClose={() => setSelectedCaptain(null)}
+        onClose={() => setSelectedCaptainId(null)}
         variant="center"
         testID="rider-details-modal"
       >
@@ -221,7 +346,7 @@ export default function CaptainsKycScreen() {
                 label="Close"
                 variant="outline"
                 size="sm"
-                onPress={() => setSelectedCaptain(null)}
+                onPress={() => setSelectedCaptainId(null)}
               />
             </View>
 
@@ -250,6 +375,30 @@ export default function CaptainsKycScreen() {
               </View>
             </View>
 
+            {selectedCaptain.suspensionHistory && selectedCaptain.suspensionHistory.length > 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>
+                  Suspension History ({selectedCaptain.suspensionHistory.length})
+                </Text>
+                <View style={styles.list}>
+                  {selectedCaptain.suspensionHistory.slice(0, 4).map((entry) => (
+                    <View key={entry.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <Text style={[styles.kvText, styles.flex1]}>
+                          <Text style={styles.bold}>{entry.action}</Text> → {entry.resultingStatus}
+                        </Text>
+                        <Text style={styles.itemSub}>By {entry.actorName}</Text>
+                      </View>
+                      <Text style={styles.itemSub}>
+                        Previous status: {entry.previousStatus} ·{' '}
+                        {new Date(entry.timestamp).toLocaleString()}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+
             <Text style={styles.sectionTitle}>Rider Ride History ({captainRides.length})</Text>
             {captainRides.length === 0 ? (
               <Text style={styles.itemSub}>No rides recorded in current state.</Text>
@@ -258,7 +407,7 @@ export default function CaptainsKycScreen() {
                 {captainRides.map((r) => (
                   <View key={r.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
-                      <Text style={styles.kvText}>
+                      <Text style={[styles.kvText, styles.flex1]}>
                         <Text style={styles.bold}>
                           {r.id} · {r.customerName}
                         </Text>
@@ -294,6 +443,47 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   pendingPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   pendingText: { fontSize: 11, color: COLORS.textSubtle, fontWeight: '600' },
+  feedbackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  feedbackSuccess: {
+    backgroundColor: COLORS.greenBg,
+    borderColor: COLORS.greenBorder,
+  },
+  feedbackError: {
+    backgroundColor: COLORS.redBg,
+    borderColor: COLORS.redBorder,
+  },
+  feedbackText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  feedbackTextSuccess: {
+    color: COLORS.greenDark,
+  },
+  feedbackTextError: {
+    color: COLORS.red,
+  },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 12,
+    color: COLORS.textSubtle,
+    fontWeight: '500',
+  },
   list: { gap: 10 },
   itemCard: {
     borderWidth: 1,
@@ -313,6 +503,7 @@ const styles = StyleSheet.create({
   itemSub: { fontSize: 11, color: COLORS.textSubtle },
   kvRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -339,7 +530,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  detailCell: { width: '47%' },
+  detailCell: { width: '47%', minWidth: 120, flexGrow: 1 },
   detailLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSubtle },
   detailValue: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, marginTop: 2 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: COLORS.inkDark },

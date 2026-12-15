@@ -49,7 +49,11 @@ export default function AdminsRbacScreen() {
 
   return (
     <SuperAdminGuard>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View style={styles.headerRow}>
             <View style={styles.flex1}>
@@ -197,7 +201,7 @@ export default function AdminsRbacScreen() {
             {auditLogs.map((log) => (
               <View key={log.id} style={styles.itemCard}>
                 <View style={styles.itemTop}>
-                  <Text style={styles.boldText}>{log.actorName}</Text>
+                  <Text style={[styles.boldText, styles.flex1]}>{log.actorName}</Text>
                   <StatusBadge
                     label={log.actorRole}
                     tone={log.actorRole === 'SUPER_ADMIN' ? 'yellow' : 'blue'}
@@ -241,12 +245,14 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.inkDark },
   itemSub: { fontSize: 11, color: COLORS.textSubtle },
   badgeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  actionsRow: { flexDirection: 'row' },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   formStack: { gap: 10 },
-  roleRow: { flexDirection: 'row', gap: 8 },
+  roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   roleChip: {
     flex: 1,
+    minWidth: 125,
     paddingVertical: 9,
+    paddingHorizontal: 8,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,

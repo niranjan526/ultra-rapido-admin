@@ -73,7 +73,11 @@ export default function LiveRidesScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View>
             <Text style={styles.title}>Live Rides &amp; Dispatch</Text>
@@ -91,6 +95,11 @@ export default function LiveRidesScreen() {
           <FilterChips options={STATUS_FILTERS} selected={filter} onSelect={setFilter} />
 
           <View style={styles.list}>
+            {filteredRides.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>No bookings match the selected filters.</Text>
+              </View>
+            ) : null}
             {filteredRides.map((ride) => {
               const canReassign = ride.status === 'Captain Assigned' || ride.status === 'On Trip';
               const showAssignSelect = ride.status === 'Searching' || reassigningRideId === ride.id;
@@ -350,16 +359,33 @@ const styles = StyleSheet.create({
   },
   kvRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 6,
   },
   kvText: {
     fontSize: 12,
     color: COLORS.inkDark,
+    flexShrink: 1,
   },
   bold: {
     fontWeight: '700',
     color: COLORS.inkDark,
+    flexShrink: 1,
+  },
+  emptyBox: {
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 12,
+    color: COLORS.textSubtle,
+    fontWeight: '500',
   },
   routeBox: {
     gap: 3,
@@ -371,6 +397,7 @@ const styles = StyleSheet.create({
   },
   routeText: {
     flex: 1,
+    minWidth: 0,
     fontSize: 12,
     color: COLORS.inkDark,
   },
@@ -393,6 +420,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   capChip: {
+    maxWidth: '100%',
     paddingVertical: 5,
     paddingHorizontal: 9,
     borderRadius: 8,
@@ -440,6 +468,8 @@ const styles = StyleSheet.create({
   },
   detailCell: {
     width: '47%',
+    minWidth: 120,
+    flexGrow: 1,
   },
   detailLabel: {
     fontSize: 10,

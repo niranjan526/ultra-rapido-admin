@@ -25,7 +25,11 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <AppCard>
           <View style={styles.header}>
             <View style={styles.avatar}>
@@ -65,13 +69,15 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.actions}>
-            <AppButton
-              label={`Switch to ${isSuperAdmin ? 'Admin' : 'Super Admin'}`}
-              variant="outline"
-              size="lg"
-              onPress={() => switchRole(isSuperAdmin ? 'ADMIN' : 'SUPER_ADMIN')}
-              icon={<Ionicons name="swap-horizontal" size={16} color={COLORS.inkDark} />}
-            />
+            {session.accountRole === 'SUPER_ADMIN' ? (
+              <AppButton
+                label={`Switch to ${isSuperAdmin ? 'Admin' : 'Super Admin'}`}
+                variant="outline"
+                size="lg"
+                onPress={() => switchRole(isSuperAdmin ? 'ADMIN' : 'SUPER_ADMIN')}
+                icon={<Ionicons name="swap-horizontal" size={16} color={COLORS.inkDark} />}
+              />
+            ) : null}
             {isSuperAdmin ? (
               <AppButton
                 label="Platform Settings"
@@ -137,8 +143,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { fontSize: 18, fontWeight: '800', color: COLORS.inkDark },
-  name: { fontSize: 17, fontWeight: '700', color: COLORS.inkDark },
-  email: { fontSize: 12, color: COLORS.textMuted },
+  name: { fontSize: 17, fontWeight: '700', color: COLORS.inkDark, flexShrink: 1 },
+  email: { fontSize: 12, color: COLORS.textMuted, flexShrink: 1 },
   badgeWrap: { marginTop: 6 },
   detailGrid: {
     flexDirection: 'row',
@@ -150,7 +156,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  detailCell: { width: '47%' },
+  detailCell: { width: '47%', minWidth: 120, flexGrow: 1 },
   detailLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSubtle },
   detailValue: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, marginTop: 2 },
   actions: { gap: 10, marginTop: 4 },

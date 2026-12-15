@@ -1,6 +1,6 @@
 export type PortalRole = 'ADMIN' | 'SUPER_ADMIN';
 
-export type AccountRole = PortalRole | 'CUSTOMER';
+export type AccountRole = PortalRole;
 
 export interface PortalSession {
   id: string;
@@ -25,13 +25,21 @@ export interface AuthUserRecord {
   createdAt: string;
 }
 
-export interface SignupPayload {
+export interface CityAdminSignupPayload {
   name: string;
   email: string;
   phone: string;
   password: string;
-  accountRole: AccountRole;
   zone: string;
+  acceptedTerms: boolean;
+}
+
+export interface SuperAdminSignupPayload {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  inviteCode: string;
   acceptedTerms: boolean;
 }
 
