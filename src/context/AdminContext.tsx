@@ -25,9 +25,9 @@ import type { NotifyInput } from '../types/notification';
 
 interface AdminContextValue {
   session: PortalSession | null;
-  login: (role: PortalRole, email?: string) => void;
-  switchRole: (role: PortalRole) => void;
-  logout: () => void;
+  login: (role: PortalRole, email?: string) => Promise<void>;
+  switchRole: (role: PortalRole) => Promise<void>;
+  logout: () => Promise<void>;
 
   captains: CaptainRecord[];
   updateCaptainKyc: (captainId: string, status: CaptainRecord['kycStatus']) => void;

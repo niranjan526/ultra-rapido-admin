@@ -1,46 +1,50 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  ArrowLeftRight,
-  Bell,
-  CarFront,
-  Crown,
-  DollarSign,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Settings,
-  ShieldAlert,
-  SlidersHorizontal,
-  Ticket,
-  UserCheck,
-  Users,
-  X,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, usePathname, useRouter } from 'expo-router';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { useNotifications } from '../context/NotificationContext';
+import { COLORS } from '../theme/tokens';
+import { NOTIFICATION_CATEGORY_META, type IoniconName } from '../utils/notificationMeta';
+import { ConfirmDialog } from './ConfirmDialog';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToasts } from './NotificationToasts';
-import { ConfirmDialog } from './ConfirmDialog';
-import '../styles/dashboard.css';
+import { AppButton } from './ui/AppButton';
+import { InFrameModal } from './ui/InFrameModal';
 
-const ADMIN_NAV = [
-  { to: '/dashboard', label: 'Operations Overview', icon: LayoutDashboard },
-  { to: '/rides', label: 'Live Rides & Dispatch', icon: CarFront },
-  { to: '/captains', label: 'Captains & KYC', icon: UserCheck },
-  { to: '/customers', label: 'Customers & Wallets', icon: Users },
-  { to: '/safety', label: 'Safety, SOS & Support', icon: ShieldAlert },
-  { to: '/notifications', label: 'Notifications', icon: Bell, showUnreadBadge: true },
+const LOGO = require('../../assets/ultra-logo.png');
+
+interface NavItem {
+  href: Href;
+  path: string;
+  label: string;
+  icon: IoniconName;
+  showUnreadBadge?: boolean;
+}
+
+const ADMIN_NAV: NavItem[] = [
+  { href: '/dashboard', path: '/dashboard', label: 'Operations Overview', icon: 'grid-outline' },
+  { href: '/rides', path: '/rides', label: 'Live Rides & Dispatch', icon: 'car-outline' },
+  { href: '/captains', path: '/captains', label: 'Captains & KYC', icon: 'shield-checkmark-outline' },
+  { href: '/customers', path: '/customers', label: 'Customers & Wallets', icon: 'people-outline' },
+  { href: '/safety', path: '/safety', label: 'Safety, SOS & Support', icon: 'warning-outline' },
+  {
+    href: '/notifications',
+    path: '/notifications',
+    label: 'Notifications',
+    icon: 'notifications-outline',
+    showUnreadBadge: true,
+  },
+  { href: '/profile', path: '/profile', label: 'My Profile', icon: 'person-circle-outline' },
 ];
 
-const SUPER_ADMIN_NAV = [
-  { to: '/super/overview', label: 'Executive Analytics', icon: Activity },
-  { to: '/super/passes', label: 'Pass Catalog & Rules', icon: Ticket },
-  { to: '/super/pricing', label: 'Fare & Surge Engine', icon: SlidersHorizontal },
-  { to: '/super/finance', label: 'Finance & Payouts', icon: DollarSign },
-  { to: '/super/admins', label: 'Admin RBAC & Audit', icon: Crown },
-  { to: '/super/settings', label: 'Platform Settings', icon: Settings },
+const SUPER_ADMIN_NAV: NavItem[] = [
+  { href: '/super/overview', path: '/super/overview', label: 'Executive Analytics', icon: 'pulse-outline' },
+  { href: '/super/passes', path: '/super/passes', label: 'Pass Management', icon: 'ticket-outline' },
+  { href: '/super/pricing', path: '/super/pricing', label: 'Fare & Surge Engine', icon: 'options-outline' },
+  { href: '/super/finance', path: '/super/finance', label: 'Finance & Payouts', icon: 'cash-outline' },
+  { href: '/super/admins', path: '/super/admins', label: 'Admin RBAC & Audit', icon: 'ribbon-outline' },
+  { href: '/super/settings', path: '/super/settings', label: 'Platform Settings', icon: 'settings-outline' },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -50,6 +54,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/customers': 'Customers & Wallets',
   '/safety': 'Safety, SOS & Support',
   '/notifications': 'Notifications',
+  '/profile': 'Admin Profile',
   '/super/overview': 'Executive Analytics',
   '/super/passes': 'Pass Management',
   '/super/pricing': 'Fare & Surge Engine',
@@ -58,293 +63,799 @@ const PAGE_TITLES: Record<string, string> = {
   '/super/settings': 'Platform Settings',
 };
 
-export function PortalLayout() {
+export function PortalLayout({ children }: { children: React.ReactNode }) {
   const { session, switchRole, logout } = useAdmin();
-  const { unreadCount } = useNotifications();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const [signOutSheetOpen, setSignOutSheetOpen] = useState(false);
 
   if (!session) return null;
 
   const isSuperAdmin = session.role === 'SUPER_ADMIN';
-  const pageTitle = PAGE_TITLES[location.pathname] ?? 'Ultra Rapido';
+  const pageTitle = PAGE_TITLES[pathname] ?? 'Ultra Rapido';
+  const recentNotifications = notifications.slice(0, 6);
+
+  const navigateTo = (href: Href) => {
+    setDrawerOpen(false);
+    setPopoverOpen(false);
+    router.push(href);
+  };
 
   const handleSwitchRole = () => {
     const nextRole = isSuperAdmin ? 'ADMIN' : 'SUPER_ADMIN';
     switchRole(nextRole);
-    if (nextRole === 'ADMIN' && location.pathname.startsWith('/super')) {
-      navigate('/dashboard');
+    if (nextRole === 'ADMIN' && pathname.startsWith('/super')) {
+      router.replace('/dashboard');
     }
-    setSidebarOpen(false);
+    setDrawerOpen(false);
   };
 
+  const initials = session.name
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2);
+
   return (
-    <div className="portal-shell">
-      {sidebarOpen && (
-        <div
-          className="drawer-backdrop"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Portal navigation drawer">
-        <div className="sidebar-brand">
-          <img
-            src="/ultra-logo.png"
-            alt="Ultra Rapido"
-            className="sidebar-logo"
-          />
-          <div style={{ flex: 1 }}>
-            <div className="sidebar-brand-title">ULTRA RAPIDO</div>
-            <div className="sidebar-brand-sub">
-              {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN OPS'}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close sidebar"
+    <View style={styles.shell}>
+      {/* Topbar */}
+      <View style={styles.topbar}>
+        <View style={styles.topbarLeft}>
+          <Pressable
+            onPress={() => {
+              setPopoverOpen(false);
+              setDrawerOpen((prev) => !prev);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle navigation menu"
+            style={styles.menuBtn}
           >
-            <X size={18} />
-          </button>
-        </div>
+            <Ionicons name="menu" size={20} color={COLORS.inkDark} />
+          </Pressable>
+          <Text style={styles.topbarTitle} numberOfLines={1}>
+            {pageTitle}
+          </Text>
+        </View>
 
-        <nav className="sidebar-nav">
-          <div>
-            <div className="nav-section-label">Admin Operations</div>
-            <div className="nav-list">
-              {ADMIN_NAV.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setSidebarOpen(false)}
-                    className={({ isActive }) =>
-                      `nav-item ${isActive ? 'active' : ''}`
-                    }
-                  >
-                    <Icon size={17} />
-                    <span>{item.label}</span>
-                    {item.showUnreadBadge && unreadCount > 0 && (
-                      <span className="nav-badge-count">{unreadCount}</span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
+        <View style={styles.topbarRight}>
+          <NotificationBell
+            onPress={() => {
+              setDrawerOpen(false);
+              setPopoverOpen((prev) => !prev);
+            }}
+          />
+          <Pressable
+            onPress={handleSwitchRole}
+            accessibilityRole="button"
+            style={[
+              styles.rolePill,
+              isSuperAdmin ? styles.rolePillSuper : styles.rolePillAdmin,
+            ]}
+          >
+            <Ionicons
+              name={isSuperAdmin ? 'ribbon-outline' : 'person-outline'}
+              size={12}
+              color={isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark}
+            />
+            <Text
+              style={[
+                styles.rolePillText,
+                { color: isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark },
+              ]}
+            >
+              {isSuperAdmin ? 'SUPER' : 'ADMIN'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
 
-          {isSuperAdmin && (
-            <div>
-              <div className="nav-section-label">Super Admin Governance</div>
-              <div className="nav-list">
-                {SUPER_ADMIN_NAV.map((item) => {
-                  const Icon = item.icon;
+      {/* Main Screen Content */}
+      <View style={styles.contentArea}>{children}</View>
+
+      {/* Fixed Bottom Navigation */}
+      <View style={styles.bottomNav} testID="mobile-bottom-nav">
+        {(
+          [
+            { href: '/dashboard', path: '/dashboard', label: 'Overview', icon: 'grid-outline' },
+            { href: '/rides', path: '/rides', label: 'Rides', icon: 'car-outline' },
+            { href: '/captains', path: '/captains', label: 'Riders', icon: 'shield-checkmark-outline' },
+            {
+              href: '/notifications',
+              path: '/notifications',
+              label: 'Alerts',
+              icon: 'notifications-outline',
+              badge: unreadCount,
+            },
+          ] as const
+        ).map((tab) => {
+          const active = pathname === tab.path;
+          return (
+            <Pressable
+              key={tab.path}
+              onPress={() => navigateTo(tab.href)}
+              accessibilityRole="button"
+              style={[styles.bottomNavItem, active ? styles.bottomNavItemActive : null]}
+            >
+              <Ionicons
+                name={tab.icon}
+                size={19}
+                color={active ? COLORS.inkDark : COLORS.textSubtle}
+              />
+              <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>
+                {tab.label}
+              </Text>
+              {'badge' in tab && tab.badge > 0 ? (
+                <View style={styles.bottomBadge}>
+                  <Text style={styles.bottomBadgeText}>
+                    {tab.badge > 99 ? '99+' : tab.badge}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+
+        <Pressable
+          onPress={() => {
+            setPopoverOpen(false);
+            setDrawerOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="More menu"
+          style={styles.bottomNavItem}
+        >
+          <Ionicons name="menu-outline" size={20} color={COLORS.textSubtle} />
+          <Text style={styles.bottomNavLabel}>More</Text>
+        </Pressable>
+      </View>
+
+      {/* Notification Bell Popover (strictly inside 412x915 frame) */}
+      {popoverOpen ? (
+        <View style={styles.popoverOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPopoverOpen(false)}
+          />
+          <View style={styles.popoverCard} testID="notif-popover">
+            <View style={styles.popoverHeader}>
+              <View>
+                <Text style={styles.popoverTitle}>Admin Notifications</Text>
+                <Text style={styles.popoverSub}>
+                  {unreadCount} unread alert{unreadCount === 1 ? '' : 's'}
+                </Text>
+              </View>
+              {unreadCount > 0 ? (
+                <AppButton
+                  label="Mark all"
+                  variant="outline"
+                  size="sm"
+                  onPress={() => markAllAsRead()}
+                />
+              ) : null}
+            </View>
+
+            <ScrollView style={styles.popoverList}>
+              {recentNotifications.length === 0 ? (
+                <Text style={styles.emptyPopoverText}>No notifications yet.</Text>
+              ) : (
+                recentNotifications.map((item) => {
+                  const meta = NOTIFICATION_CATEGORY_META[item.category];
                   return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) =>
-                        `nav-item ${isActive ? 'active' : ''}`
-                      }
+                    <Pressable
+                      key={item.id}
+                      onPress={() => {
+                        markAsRead(item.id);
+                        navigateTo(item.targetRoute as Href);
+                      }}
+                      style={[
+                        styles.popoverItem,
+                        !item.read ? styles.popoverItemUnread : null,
+                      ]}
                     >
-                      <Icon size={17} />
-                      <span>{item.label}</span>
-                    </NavLink>
+                      <View style={[styles.popoverIconBox, { backgroundColor: meta.bg }]}>
+                        <Ionicons name={meta.icon} size={14} color={meta.color} />
+                      </View>
+                      <View style={styles.popoverItemBody}>
+                        <View style={styles.popoverItemTop}>
+                          <Text style={styles.popoverItemTitle} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.popoverItemTime}>{item.createdAt}</Text>
+                        </View>
+                        <Text style={styles.popoverItemMsg} numberOfLines={2}>
+                          {item.message}
+                        </Text>
+                      </View>
+                      {!item.read ? <View style={styles.unreadDot} /> : null}
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <View style={styles.popoverFooter}>
+              <Text style={styles.popoverFooterHint}>Tap alert to open</Text>
+              <AppButton
+                label="View All"
+                variant="primary"
+                size="sm"
+                onPress={() => navigateTo('/notifications')}
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Slide-Over Navigation Drawer (strictly inside 412x915 frame) */}
+      {drawerOpen ? (
+        <View style={styles.drawerOverlay} testID="navigation-drawer-overlay">
+          <Pressable
+            style={styles.drawerBackdrop}
+            onPress={() => setDrawerOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close navigation drawer"
+          />
+          <View style={styles.drawer} testID="navigation-drawer">
+            <View style={styles.drawerBrand}>
+              <Image source={LOGO} style={styles.drawerLogo} resizeMode="cover" />
+              <View style={styles.flex1}>
+                <Text style={styles.drawerBrandTitle}>ULTRA RAPIDO</Text>
+                <Text style={styles.drawerBrandSub}>
+                  {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN OPS'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setDrawerOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close sidebar"
+                style={styles.drawerCloseBtn}
+              >
+                <Ionicons name="close" size={18} color={COLORS.white} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.drawerNavScroll} contentContainerStyle={styles.drawerNavContent}>
+              <View style={styles.navSection}>
+                <Text style={styles.navSectionLabel}>ADMIN OPERATIONS</Text>
+                {ADMIN_NAV.map((item) => {
+                  const active = pathname === item.path;
+                  return (
+                    <Pressable
+                      key={item.path}
+                      onPress={() => navigateTo(item.href)}
+                      accessibilityRole="button"
+                      style={[styles.navItem, active ? styles.navItemActive : null]}
+                    >
+                      <Ionicons
+                        name={item.icon}
+                        size={17}
+                        color={active ? COLORS.inkDark : 'rgba(255,255,255,0.82)'}
+                      />
+                      <Text style={[styles.navLabel, active ? styles.navLabelActive : null]}>
+                        {item.label}
+                      </Text>
+                      {item.showUnreadBadge && unreadCount > 0 ? (
+                        <View style={styles.drawerBadge}>
+                          <Text style={styles.drawerBadgeText}>{unreadCount}</Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
                   );
                 })}
-              </div>
-            </div>
-          )}
-        </nav>
+              </View>
 
-        <div className="sidebar-footer">
-          <div className="session-card">
-            <div className="avatar-circle">
-              {session.name
-                .split(' ')
-                .map((p) => p[0])
-                .join('')
-                .slice(0, 2)}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{session.name}</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
-                {session.zone}
-              </div>
-            </div>
-          </div>
+              {isSuperAdmin ? (
+                <View style={styles.navSection}>
+                  <Text style={styles.navSectionLabel}>SUPER ADMIN GOVERNANCE</Text>
+                  {SUPER_ADMIN_NAV.map((item) => {
+                    const active = pathname === item.path;
+                    return (
+                      <Pressable
+                        key={item.path}
+                        onPress={() => navigateTo(item.href)}
+                        accessibilityRole="button"
+                        style={[styles.navItem, active ? styles.navItemActive : null]}
+                      >
+                        <Ionicons
+                          name={item.icon}
+                          size={17}
+                          color={active ? COLORS.inkDark : 'rgba(255,255,255,0.82)'}
+                        />
+                        <Text style={[styles.navLabel, active ? styles.navLabelActive : null]}>
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </ScrollView>
 
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            style={{ width: '100%' }}
-            onClick={handleSwitchRole}
-          >
-            <ArrowLeftRight size={14} />
-            Switch to {isSuperAdmin ? 'Admin' : 'Super Admin'}
-          </button>
+            <View style={styles.drawerFooter}>
+              <View style={styles.sessionCard}>
+                <View style={styles.avatarCircle}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={styles.sessionName} numberOfLines={1}>
+                    {session.name}
+                  </Text>
+                  <Text style={styles.sessionZone} numberOfLines={1}>
+                    {session.zone}
+                  </Text>
+                </View>
+              </View>
 
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            style={{ width: '100%' }}
-            onClick={() => {
-              setSidebarOpen(false);
-              setSignOutSheetOpen(true);
-            }}
-          >
-            <LogOut size={14} />
-            Logout
-          </button>
-        </div>
-      </aside>
+              <AppButton
+                label={`Switch to ${isSuperAdmin ? 'Admin' : 'Super Admin'}`}
+                variant="outline"
+                size="sm"
+                onPress={handleSwitchRole}
+                icon={<Ionicons name="swap-horizontal" size={14} color={COLORS.inkDark} />}
+              />
 
-      <div className="main-column">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              onClick={() => setSidebarOpen((prev) => !prev)}
-              aria-label="Toggle menu"
-            >
-              <Menu size={18} />
-            </button>
-            <h1 className="topbar-title">{pageTitle}</h1>
-          </div>
-
-          <div className="topbar-right">
-            <NotificationBell />
-
-            <button
-              type="button"
-              className={`role-pill ${
-                isSuperAdmin ? 'role-pill-super' : 'role-pill-admin'
-              }`}
-              onClick={handleSwitchRole}
-              title="Tap to switch portal role"
-            >
-              {isSuperAdmin ? <Crown size={12} /> : <UserCheck size={12} />}
-              {isSuperAdmin ? 'SUPER' : 'ADMIN'}
-            </button>
-          </div>
-        </header>
-
-        <main className="page-content">
-          <Outlet />
-        </main>
-
-        <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
-          <NavLink
-            to="/dashboard"
-            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
-          >
-            <LayoutDashboard size={18} />
-            <span>Overview</span>
-          </NavLink>
-          <NavLink
-            to="/rides"
-            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
-          >
-            <CarFront size={18} />
-            <span>Rides</span>
-          </NavLink>
-          <NavLink
-            to="/captains"
-            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
-          >
-            <UserCheck size={18} />
-            <span>Riders</span>
-          </NavLink>
-          <NavLink
-            to="/notifications"
-            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
-          >
-            <Bell size={18} />
-            <span>Alerts</span>
-            {unreadCount > 0 && (
-              <span className="bottom-nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-            )}
-          </NavLink>
-          <button
-            type="button"
-            className="bottom-nav-item"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="More menu"
-          >
-            <Menu size={18} />
-            <span>More</span>
-          </button>
-        </nav>
-      </div>
+              <AppButton
+                label="Logout"
+                variant="danger"
+                size="sm"
+                onPress={() => {
+                  setDrawerOpen(false);
+                  setSignOutSheetOpen(true);
+                }}
+                icon={<Ionicons name="log-out-outline" size={14} color={COLORS.red} />}
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       <NotificationToasts />
       <ConfirmDialog />
 
-      {signOutSheetOpen && (
-        <div
-          className="bottom-sheet-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="signout-sheet-title"
-          onClick={() => setSignOutSheetOpen(false)}
-        >
-          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="bottom-sheet-handle" />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div className="avatar-circle">
-                {session.name
-                  .split(' ')
-                  .map((p) => p[0])
-                  .join('')
-                  .slice(0, 2)}
-              </div>
-              <div>
-                <h3 id="signout-sheet-title" style={{ fontSize: 16, fontWeight: 700 }}>
-                  Sign Out of Portal?
-                </h3>
-                <div style={{ fontSize: 12, color: '#6b7280' }}>
-                  {session.name} · {session.email}
-                </div>
-              </div>
-            </div>
-
-            <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.5 }}>
-              You will be signed out of the {isSuperAdmin ? 'Super Admin' : 'Admin Operations'}{' '}
-              session and returned to the sign-in screen.
-            </p>
-
-            <div style={{ display: 'grid', gap: 8 }}>
-              <button
-                type="button"
-                className="btn btn-danger btn-lg"
-                onClick={() => {
-                  setSignOutSheetOpen(false);
-                  logout();
-                  navigate('/login');
-                }}
-              >
-                <LogOut size={16} />
-                Confirm Sign Out
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-lg"
-                onClick={() => setSignOutSheetOpen(false)}
-              >
-                Stay Signed In
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      {/* Sign-out Confirmation Bottom Sheet */}
+      <InFrameModal
+        visible={signOutSheetOpen}
+        onClose={() => setSignOutSheetOpen(false)}
+        variant="bottom-sheet"
+        testID="signout-bottom-sheet"
+      >
+        <View style={styles.sheetHeader}>
+          <View style={styles.avatarCircle}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+          <View style={styles.flex1}>
+            <Text style={styles.sheetTitle}>Sign Out of Portal?</Text>
+            <Text style={styles.sheetSub}>
+              {session.name} · {session.email}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.sheetBody}>
+          You will be signed out of the {isSuperAdmin ? 'Super Admin' : 'Admin Operations'} session
+          and returned to the sign-in screen.
+        </Text>
+        <AppButton
+          label="Confirm Sign Out"
+          variant="danger"
+          size="lg"
+          onPress={() => {
+            setSignOutSheetOpen(false);
+            logout();
+            router.replace('/login' as never);
+          }}
+          icon={<Ionicons name="log-out-outline" size={16} color={COLORS.red} />}
+        />
+        <AppButton
+          label="Stay Signed In"
+          variant="outline"
+          size="lg"
+          onPress={() => setSignOutSheetOpen(false)}
+        />
+      </InFrameModal>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  shell: {
+    flex: 1,
+    position: 'relative',
+    backgroundColor: COLORS.surface,
+    overflow: 'hidden',
+  },
+  flex1: {
+    flex: 1,
+    minWidth: 0,
+  },
+  topbar: {
+    height: 56,
+    backgroundColor: COLORS.warmTint,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  topbarLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  menuBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topbarTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  topbarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  rolePillAdmin: {
+    backgroundColor: COLORS.blueBg,
+    borderColor: COLORS.blueBorder,
+  },
+  rolePillSuper: {
+    backgroundColor: COLORS.brandYellow,
+    borderColor: COLORS.warmBorder,
+  },
+  rolePillText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  contentArea: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  bottomNav: {
+    height: 62,
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    flexDirection: 'row',
+    padding: 4,
+  },
+  bottomNavItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    borderRadius: 10,
+    position: 'relative',
+  },
+  bottomNavItemActive: {
+    backgroundColor: COLORS.warmTint,
+  },
+  bottomNavLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  bottomNavLabelActive: {
+    color: COLORS.inkDark,
+  },
+  bottomBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 14,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBadgeText: {
+    color: COLORS.white,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  popoverOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 60,
+  },
+  popoverCard: {
+    position: 'absolute',
+    top: 60,
+    left: 12,
+    right: 12,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 16,
+  },
+  popoverHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    backgroundColor: COLORS.warmTint,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+  },
+  popoverTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  popoverSub: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+  },
+  popoverList: {
+    maxHeight: 340,
+  },
+  emptyPopoverText: {
+    padding: 20,
+    textAlign: 'center',
+    fontSize: 13,
+    color: COLORS.textSubtle,
+  },
+  popoverItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+  },
+  popoverItemUnread: {
+    backgroundColor: '#FFFBEB',
+    borderLeftColor: COLORS.brandYellow,
+  },
+  popoverIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popoverItemBody: {
+    flex: 1,
+    gap: 2,
+  },
+  popoverItemTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  popoverItemTitle: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  popoverItemTime: {
+    fontSize: 10,
+    color: '#9CA3AF',
+  },
+  popoverItemMsg: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    lineHeight: 16,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.blue,
+    marginTop: 5,
+  },
+  popoverFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 10,
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+  popoverFooterHint: {
+    fontSize: 11,
+    color: COLORS.textSubtle,
+  },
+  drawerOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 50,
+    flexDirection: 'row',
+  },
+  drawerBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(17, 24, 39, 0.5)',
+  },
+  drawer: {
+    width: 276,
+    height: '100%',
+    backgroundColor: COLORS.inkDark,
+    borderRightWidth: 1,
+    borderRightColor: '#2A2C2C',
+  },
+  drawerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  drawerLogo: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.brandYellow,
+  },
+  drawerBrandTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  drawerBrandSub: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.brandYellow,
+  },
+  drawerCloseBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  drawerNavScroll: {
+    flex: 1,
+  },
+  drawerNavContent: {
+    padding: 12,
+    gap: 16,
+  },
+  navSection: {
+    gap: 4,
+  },
+  navSectionLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.45)',
+    letterSpacing: 0.8,
+    paddingHorizontal: 8,
+    paddingBottom: 4,
+  },
+  navItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  navItemActive: {
+    backgroundColor: COLORS.brandYellow,
+  },
+  navLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.82)',
+  },
+  navLabelActive: {
+    color: COLORS.inkDark,
+    fontWeight: '700',
+  },
+  drawerBadge: {
+    backgroundColor: COLORS.red,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  drawerBadgeText: {
+    color: COLORS.white,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  drawerFooter: {
+    padding: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 8,
+  },
+  sessionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 9,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  avatarCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.brandYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  sessionName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  sessionZone: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.6)',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  sheetSub: {
+    fontSize: 12,
+    color: COLORS.textSubtle,
+  },
+  sheetBody: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 20,
+  },
+});
