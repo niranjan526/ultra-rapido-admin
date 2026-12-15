@@ -32,16 +32,14 @@ export function SafetySupportPage() {
     <div className="panel-card">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Safety, SOS Alerts &amp; Support Escalations</h2>
-          <p className="panel-subtitle">
-            Respond to live SOS triggers, helmet violations, PIN mismatches, and Captain-Customer disputes.
-          </p>
+          <h2 className="panel-title">Safety, SOS &amp; Support</h2>
+          <p className="panel-subtitle">Respond to live SOS triggers &amp; disputes</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#991b1b' }}>
-          <ShieldAlert size={16} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#991b1b' }}>
+          <ShieldAlert size={15} />
           <strong>
             {safetyTickets.filter((t) => t.severity === 'SOS Critical' && t.status !== 'Resolved').length}{' '}
-            Critical SOS active
+            SOS active
           </strong>
         </div>
       </div>
@@ -59,66 +57,52 @@ export function SafetySupportPage() {
         ))}
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Ticket &amp; Severity</th>
-              <th>Reporter &amp; Ride</th>
-              <th>Category &amp; Incident</th>
-              <th>Status</th>
-              <th>Resolution</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((ticket) => (
-              <tr key={ticket.id}>
-                <td>
-                  <div style={{ fontWeight: 700 }}>{ticket.id}</div>
-                  <div style={{ marginTop: 4 }}>
-                    <span className={severityBadge(ticket.severity)}>{ticket.severity}</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>{ticket.createdAt}</div>
-                </td>
-                <td>
-                  <div style={{ fontWeight: 600 }}>{ticket.reporterName}</div>
-                  <div style={{ fontSize: 12, color: '#6b7280' }}>
-                    {ticket.reporterRole} · Ride <strong>{ticket.rideId}</strong>
-                  </div>
-                </td>
-                <td style={{ maxWidth: 340 }}>
-                  <div style={{ fontWeight: 600 }}>{ticket.category}</div>
-                  <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2 }}>{ticket.description}</div>
-                </td>
-                <td>
-                  <span className={statusBadge(ticket.status)}>{ticket.status}</span>
-                </td>
-                <td>
-                  <div className="actions-row">
-                    {ticket.status === 'Open' && (
-                      <button
-                        type="button"
-                        className="btn btn-dark btn-sm"
-                        onClick={() => updateSafetyTicketStatus(ticket.id, 'Investigating')}
-                      >
-                        <Search size={13} /> Investigate
-                      </button>
-                    )}
-                    {ticket.status !== 'Resolved' && (
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm"
-                        onClick={() => updateSafetyTicketStatus(ticket.id, 'Resolved')}
-                      >
-                        <CheckCircle2 size={13} /> Mark Resolved
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mobile-list">
+        {filtered.map((ticket) => (
+          <div key={ticket.id} className="mobile-item-card">
+            <div className="mobile-item-top">
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{ticket.id}</div>
+                <div style={{ fontSize: 11, color: '#9ca3af' }}>{ticket.createdAt}</div>
+              </div>
+              <div className="actions-row">
+                <span className={severityBadge(ticket.severity)}>{ticket.severity}</span>
+                <span className={statusBadge(ticket.status)}>{ticket.status}</span>
+              </div>
+            </div>
+
+            <div style={{ fontSize: 12 }}>
+              <strong>{ticket.reporterName}</strong> ({ticket.reporterRole}) · Ride{' '}
+              <strong>{ticket.rideId}</strong>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>{ticket.category}</div>
+              <div className="mobile-item-meta" style={{ marginTop: 2 }}>{ticket.description}</div>
+            </div>
+
+            {ticket.status !== 'Resolved' && (
+              <div className="actions-row">
+                {ticket.status === 'Open' && (
+                  <button
+                    type="button"
+                    className="btn btn-dark btn-sm"
+                    onClick={() => updateSafetyTicketStatus(ticket.id, 'Investigating')}
+                  >
+                    <Search size={13} /> Investigate
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-success btn-sm"
+                  onClick={() => updateSafetyTicketStatus(ticket.id, 'Resolved')}
+                >
+                  <CheckCircle2 size={13} /> Mark Resolved
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

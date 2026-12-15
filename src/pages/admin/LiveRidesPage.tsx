@@ -75,23 +75,20 @@ export function LiveRidesPage() {
   return (
     <>
       <div className="panel-card">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Live Rides &amp; Manual Dispatch</h2>
-            <p className="panel-subtitle">
-              Monitor active PIN trips, Ultra Pass redemptions (Route / Distance), assign &amp; reassign
-              online Captains.
-            </p>
-          </div>
-          <input
-            type="text"
-            className="text-input"
-            style={{ width: 260 }}
-            placeholder="Search ride ID, customer, captain, pickup..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div>
+          <h2 className="panel-title">Live Rides &amp; Dispatch</h2>
+          <p className="panel-subtitle">
+            Monitor PIN trips, Ultra Pass redemptions, and assign or reassign Captains.
+          </p>
         </div>
+
+        <input
+          type="text"
+          className="text-input mobile-search-input"
+          placeholder="Search ride ID, customer, captain, pickup..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         <div className="filter-bar">
           {STATUS_FILTERS.map((status) => (
@@ -106,174 +103,135 @@ export function LiveRidesPage() {
           ))}
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Ride &amp; PIN</th>
-                <th>Customer</th>
-                <th>Pickup → Drop</th>
-                <th>Vehicle &amp; Pass</th>
-                <th>Captain Dispatch</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRides.map((ride) => {
-                const canReassign =
-                  ride.status === 'Captain Assigned' || ride.status === 'On Trip';
-                const showAssignSelect =
-                  ride.status === 'Searching' || reassigningRideId === ride.id;
+        <div className="mobile-list">
+          {filteredRides.map((ride) => {
+            const canReassign = ride.status === 'Captain Assigned' || ride.status === 'On Trip';
+            const showAssignSelect = ride.status === 'Searching' || reassigningRideId === ride.id;
 
-                return (
-                  <tr key={ride.id}>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{ride.id}</div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: '#6b7280',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
+            return (
+              <div key={ride.id} className="mobile-item-card">
+                <div className="mobile-item-top">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{ride.id}</div>
+                    <div style={{ fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <KeyRound size={11} /> PIN <strong>{ride.pin}</strong> · {ride.createdAt}
+                    </div>
+                  </div>
+                  <span className={badgeClass(ride.status)}>{ride.status}</span>
+                </div>
+
+                <div className="mobile-kv-row">
+                  <span>
+                    <strong>{ride.customerName}</strong> ({ride.zone})
+                  </span>
+                  <span style={{ fontWeight: 700 }}>
+                    {ride.vehicleType} · ₹{ride.fare}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gap: 3, fontSize: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <MapPin size={12} color="#16a34a" style={{ flexShrink: 0 }} />
+                    <span>{ride.pickup}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <MapPin size={12} color="#dc2626" style={{ flexShrink: 0 }} />
+                    <span>{ride.drop}</span>
+                  </div>
+                </div>
+
+                <div className="mobile-item-meta">
+                  Payment: <strong>{ride.paymentMode}</strong>
+                  {ride.passApplied ? ' (Pass Applied)' : ''} · Rider:{' '}
+                  <strong>{ride.captainName ?? 'Unassigned'}</strong>
+                </div>
+
+                {showAssignSelect && (
+                  <div className="actions-row">
+                    <select
+                      className="select-input"
+                      style={{ flex: 1, height: 34, fontSize: 12, padding: '0 8px' }}
+                      value={selectedCaptainByRide[ride.id] ?? availableCaptains[0]?.name ?? ''}
+                      onChange={(e) =>
+                        setSelectedCaptainByRide((prev) => ({
+                          ...prev,
+                          [ride.id]: e.target.value,
+                        }))
+                      }
+                    >
+                      {availableCaptains.map((cap) => (
+                        <option key={cap.id} value={cap.name}>
+                          {cap.name} ({cap.vehicleType})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => handleAssign(ride.id, canReassign)}
+                    >
+                      <UserCheck size={13} /> {canReassign ? 'Reassign' : 'Assign'}
+                    </button>
+                    {reassigningRideId === ride.id && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setReassigningRideId(null)}
                       >
-                        <KeyRound size={12} /> PIN: <strong>{ride.pin}</strong>
-                      </div>
-                      <div style={{ fontSize: 11, color: '#9ca3af' }}>{ride.createdAt}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{ride.customerName}</div>
-                      <div style={{ fontSize: 12, color: '#6b7280' }}>{ride.zone} Zone</div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13 }}>
-                        <MapPin size={13} color="#16a34a" /> {ride.pickup}
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          fontSize: 13,
-                          marginTop: 3,
-                        }}
-                      >
-                        <MapPin size={13} color="#dc2626" /> {ride.drop}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>
-                        {ride.vehicleType} · ₹{ride.fare}
-                      </div>
-                      <div style={{ fontSize: 12, color: '#6b7280' }}>
-                        {ride.paymentMode}
-                        {ride.passApplied ? ' (Pass Applied)' : ''}
-                      </div>
-                    </td>
-                    <td>
-                      {showAssignSelect ? (
-                        <div className="actions-row">
-                          <select
-                            className="select-input"
-                            style={{ padding: '5px 8px', fontSize: 12, height: 32 }}
-                            value={selectedCaptainByRide[ride.id] ?? availableCaptains[0]?.name ?? ''}
-                            onChange={(e) =>
-                              setSelectedCaptainByRide((prev) => ({
-                                ...prev,
-                                [ride.id]: e.target.value,
-                              }))
-                            }
-                          >
-                            {availableCaptains.map((cap) => (
-                              <option key={cap.id} value={cap.name}>
-                                {cap.name} ({cap.vehicleType})
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleAssign(ride.id, canReassign)}
-                          >
-                            <UserCheck size={13} /> {canReassign ? 'Reassign' : 'Assign'}
-                          </button>
-                          {reassigningRideId === ride.id && (
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm"
-                              onClick={() => setReassigningRideId(null)}
-                            >
-                              Cancel
-                            </button>
-                          )}
-                        </div>
-                      ) : ride.captainName ? (
-                        <div className="actions-row">
-                          <span style={{ fontWeight: 600, color: '#1a1c1c' }}>
-                            {ride.captainName}
-                          </span>
-                          {canReassign && (
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm"
-                              onClick={() => setReassigningRideId(ride.id)}
-                            >
-                              <RefreshCw size={12} /> Reassign
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <span style={{ color: '#9ca3af' }}>Unassigned</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className={badgeClass(ride.status)}>{ride.status}</span>
-                    </td>
-                    <td>
-                      <div className="actions-row">
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => setSelectedRide(ride)}
-                        >
-                          <Eye size={13} /> Details
-                        </button>
-                        {ride.status === 'Captain Assigned' && (
-                          <button
-                            type="button"
-                            className="btn btn-dark btn-sm"
-                            onClick={() => updateRideStatus(ride.id, 'On Trip')}
-                          >
-                            Start Trip
-                          </button>
-                        )}
-                        {(ride.status === 'Captain Assigned' || ride.status === 'On Trip') && (
-                          <button
-                            type="button"
-                            className="btn btn-success btn-sm"
-                            onClick={() => updateRideStatus(ride.id, 'Completed')}
-                          >
-                            <CheckCircle size={13} /> Complete
-                          </button>
-                        )}
-                        {ride.status !== 'Completed' && ride.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleCancelRide(ride)}
-                          >
-                            <XCircle size={13} /> Cancel
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="actions-row">
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setSelectedRide(ride)}
+                  >
+                    <Eye size={13} /> Details
+                  </button>
+                  {canReassign && reassigningRideId !== ride.id && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setReassigningRideId(ride.id)}
+                    >
+                      <RefreshCw size={12} /> Reassign
+                    </button>
+                  )}
+                  {ride.status === 'Captain Assigned' && (
+                    <button
+                      type="button"
+                      className="btn btn-dark btn-sm"
+                      onClick={() => updateRideStatus(ride.id, 'On Trip')}
+                    >
+                      Start Trip
+                    </button>
+                  )}
+                  {(ride.status === 'Captain Assigned' || ride.status === 'On Trip') && (
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm"
+                      onClick={() => updateRideStatus(ride.id, 'Completed')}
+                    >
+                      <CheckCircle size={13} /> Complete
+                    </button>
+                  )}
+                  {ride.status !== 'Completed' && ride.status !== 'Cancelled' && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => handleCancelRide(ride)}
+                    >
+                      <XCircle size={13} /> Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

@@ -31,7 +31,7 @@ export function NotificationBell() {
         aria-label={`Notifications (${unreadCount} unread)`}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <Bell size={17} />
+        <Bell size={16} />
         {unreadCount > 0 && (
           <span className="notif-count-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
         )}
@@ -52,7 +52,7 @@ export function NotificationBell() {
                 className="btn btn-outline btn-sm"
                 onClick={() => markAllAsRead()}
               >
-                <CheckCheck size={13} /> Mark all read
+                <CheckCheck size={13} /> Mark all
               </button>
             )}
           </div>
@@ -78,10 +78,10 @@ export function NotificationBell() {
                     }}
                   >
                     <div className="notif-icon-box" style={{ background: meta.bg, color: meta.color }}>
-                      <Icon size={15} />
+                      <Icon size={14} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: '#1a1c1c' }}>
                           {item.title}
                         </span>
@@ -89,7 +89,7 @@ export function NotificationBell() {
                           {item.createdAt}
                         </span>
                       </div>
-                      <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2, lineHeight: 1.4 }}>
+                      <div style={{ fontSize: 11, color: '#4b5563', marginTop: 2, lineHeight: 1.4 }}>
                         {item.message}
                       </div>
                     </div>
@@ -101,9 +101,7 @@ export function NotificationBell() {
           </div>
 
           <div className="notif-popover-footer">
-            <span style={{ fontSize: 11, color: '#6b7280' }}>
-              Click an alert to open module
-            </span>
+            <span style={{ fontSize: 11, color: '#6b7280' }}>Tap alert to open</span>
             <button
               type="button"
               className="btn btn-primary btn-sm"

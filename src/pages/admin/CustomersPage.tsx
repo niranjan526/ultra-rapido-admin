@@ -43,23 +43,20 @@ export function CustomersPage() {
   return (
     <>
       <div className="panel-card">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Customers, Ultra Passes &amp; Wallets</h2>
-            <p className="panel-subtitle">
-              View customer profiles, booking history, Route/Distance Pass status, issue ₹50 credits, or
-              manage account status.
-            </p>
-          </div>
-          <input
-            type="text"
-            className="text-input"
-            style={{ width: 260 }}
-            placeholder="Search customer name, phone, email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div>
+          <h2 className="panel-title">Customers, Passes &amp; Wallets</h2>
+          <p className="panel-subtitle">
+            View profiles, booking history, Ultra Pass status, and wallet credits.
+          </p>
         </div>
+
+        <input
+          type="text"
+          className="text-input mobile-search-input"
+          placeholder="Search name, phone, email, zone..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         <div className="filter-bar">
           {(['All', 'Active', 'Flagged'] as const).map((status) => (
@@ -74,77 +71,62 @@ export function CustomersPage() {
           ))}
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Zone &amp; Rides</th>
-                <th>Active Ultra Pass</th>
-                <th>Ultra Wallet</th>
-                <th>Account Status</th>
-                <th>Support Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((cust) => (
-                <tr key={cust.id}>
-                  <td>
-                    <div style={{ fontWeight: 700 }}>{cust.name}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>
-                      {cust.phone} · {cust.email}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{cust.zone}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>{cust.totalRides} completed rides</div>
-                  </td>
-                  <td>
-                    {cust.activePass ? (
-                      <span className="badge badge-blue" style={{ gap: 5 }}>
-                        <Ticket size={12} /> {cust.activePass}
-                      </span>
-                    ) : (
-                      <span className="badge badge-gray">Pay-per-ride</span>
-                    )}
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 700, fontSize: 15 }}>₹{cust.walletBalance}</div>
-                  </td>
-                  <td>
-                    <span className={`badge ${cust.status === 'Active' ? 'badge-green' : 'badge-red'}`}>
-                      {cust.status}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="actions-row">
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setSelectedCustomer(cust)}
-                      >
-                        <Eye size={13} /> Details
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => creditCustomerWallet(cust.id, 50)}
-                      >
-                        <Wallet size={13} /> +₹50 Credit
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${cust.status === 'Active' ? 'btn-outline' : 'btn-success'}`}
-                        onClick={() => handleToggleFlag(cust)}
-                      >
-                        <Flag size={13} /> {cust.status === 'Active' ? 'Flag' : 'Unflag'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mobile-list">
+          {filtered.map((cust) => (
+            <div key={cust.id} className="mobile-item-card">
+              <div className="mobile-item-top">
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{cust.name}</div>
+                  <div style={{ fontSize: 12, color: '#6b7280' }}>{cust.phone}</div>
+                  <div style={{ fontSize: 11, color: '#6b7280' }}>{cust.email}</div>
+                </div>
+                <span className={`badge ${cust.status === 'Active' ? 'badge-green' : 'badge-red'}`}>
+                  {cust.status}
+                </span>
+              </div>
+
+              <div className="mobile-kv-row">
+                <span>
+                  {cust.zone} · {cust.totalRides} rides
+                </span>
+                <strong style={{ fontSize: 14 }}>Wallet ₹{cust.walletBalance}</strong>
+              </div>
+
+              <div>
+                {cust.activePass ? (
+                  <span className="badge badge-blue" style={{ gap: 4 }}>
+                    <Ticket size={11} /> {cust.activePass}
+                  </span>
+                ) : (
+                  <span className="badge badge-gray">Pay-per-ride</span>
+                )}
+              </div>
+
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setSelectedCustomer(cust)}
+                >
+                  <Eye size={13} /> Details
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => creditCustomerWallet(cust.id, 50)}
+                >
+                  <Wallet size={13} /> +₹50 Credit
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${cust.status === 'Active' ? 'btn-outline' : 'btn-success'}`}
+                  onClick={() => handleToggleFlag(cust)}
+                >
+                  <Flag size={13} /> {cust.status === 'Active' ? 'Flag' : 'Unflag'}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -188,38 +170,25 @@ export function CustomersPage() {
 
             <div>
               <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                Customer Booking History ({customerRides.length} matching records)
+                Customer Booking History ({customerRides.length})
               </h4>
               {customerRides.length === 0 ? (
                 <div style={{ fontSize: 12, color: '#6b7280' }}>No bookings found in current state.</div>
               ) : (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Ride</th>
-                        <th>Route</th>
-                        <th>Fare</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {customerRides.map((r) => (
-                        <tr key={r.id}>
-                          <td style={{ fontWeight: 700 }}>{r.id}</td>
-                          <td>
-                            {r.pickup} → {r.drop}
-                          </td>
-                          <td>
-                            ₹{r.fare} ({r.paymentMode})
-                          </td>
-                          <td>
-                            <span className="badge badge-gray">{r.status}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mobile-list">
+                  {customerRides.map((r) => (
+                    <div key={r.id} className="mobile-item-card">
+                      <div className="mobile-item-top">
+                        <strong style={{ fontSize: 12 }}>
+                          {r.id} · ₹{r.fare} ({r.paymentMode})
+                        </strong>
+                        <span className="badge badge-gray">{r.status}</span>
+                      </div>
+                      <div className="mobile-item-meta">
+                        {r.pickup} → {r.drop}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

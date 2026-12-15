@@ -42,7 +42,7 @@ export function CaptainsKycPage() {
     <span
       key={label}
       className={`badge ${ok ? 'badge-green' : 'badge-red'}`}
-      style={{ fontSize: 11, padding: '2px 7px' }}
+      style={{ fontSize: 10, padding: '2px 7px' }}
     >
       {ok ? '✓' : '✗'} {label}
     </span>
@@ -70,44 +70,28 @@ export function CaptainsKycPage() {
       <div className="panel-card">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Captains &amp; 4-Step KYC Verification</h2>
+            <h2 className="panel-title">Captains &amp; 4-Step KYC</h2>
             <p className="panel-subtitle">
-              Inspect Aadhaar, Driving License, Selfie with ID, RC, vehicle details &amp; ride history.
+              Aadhaar, DL, Selfie+ID, RC verification &amp; ride history
             </p>
           </div>
-          <div className="actions-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#6b7280' }}>
-              <FileCheck2 size={16} />
-              <span>{captains.filter((c) => c.kycStatus === 'Pending').length} awaiting review</span>
-            </div>
-            <input
-              type="text"
-              className="text-input"
-              style={{ width: 230 }}
-              placeholder="Search rider, plate, zone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#6b7280' }}>
+            <FileCheck2 size={15} />
+            <span>{captains.filter((c) => c.kycStatus === 'Pending').length} pending</span>
           </div>
         </div>
 
-        <div className="panel-header" style={{ gap: 10 }}>
-          <div className="filter-bar">
-            {KYC_FILTERS.map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={`chip ${filter === status ? 'active' : ''}`}
-                onClick={() => setFilter(status)}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
-
+        <div style={{ display: 'grid', gap: 8 }}>
+          <input
+            type="text"
+            className="text-input mobile-search-input"
+            placeholder="Search rider, plate, zone..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <select
             className="select-input"
-            style={{ height: 36, fontSize: 12 }}
+            style={{ height: 38, fontSize: 12 }}
             value={availabilityFilter}
             onChange={(e) =>
               setAvailabilityFilter(e.target.value as 'All' | CaptainRecord['onlineStatus'])
@@ -121,100 +105,96 @@ export function CaptainsKycPage() {
           </select>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Captain</th>
-                <th>Vehicle &amp; Zone</th>
-                <th>Document Verification</th>
-                <th>Driver Pass &amp; Wallet</th>
-                <th>KYC Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((cap) => (
-                <tr key={cap.id}>
-                  <td>
-                    <div style={{ fontWeight: 700 }}>{cap.name}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>{cap.phone}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <Star size={12} fill="#FDCB2D" color="#FDCB2D" /> {cap.rating} ·{' '}
-                      <span className="badge badge-gray">{cap.onlineStatus}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{cap.vehicleType}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>
-                      {cap.model} · <strong>{cap.vehicleNumber}</strong>
-                    </div>
-                    <div style={{ fontSize: 11, color: '#9ca3af' }}>{cap.zone}</div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 260 }}>
-                      {docChip('Aadhaar', cap.documents.aadhaar)}
-                      {docChip('DL', cap.documents.drivingLicense)}
-                      {docChip('Selfie+ID', cap.documents.selfieWithId)}
-                      {docChip('RC', cap.documents.rcValid)}
-                      {docChip('Insurance', cap.documents.insuranceValid)}
-                    </div>
-                  </td>
-                  <td>
-                    <div>
-                      <span className={`badge ${cap.driverPassActive ? 'badge-blue' : 'badge-gray'}`}>
-                        {cap.driverPassActive ? '₹29 Zero-Comm Active' : 'No ₹29 Pass'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
-                      Today: ₹{cap.todayEarnings} · Wallet: ₹{cap.walletBalance}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={kycBadge(cap.kycStatus)}>{cap.kycStatus}</span>
-                  </td>
-                  <td>
-                    <div className="actions-row">
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setSelectedCaptain(cap)}
-                      >
-                        <Eye size={13} /> Details
-                      </button>
-                      {cap.kycStatus !== 'Approved' && (
-                        <button
-                          type="button"
-                          className="btn btn-success btn-sm"
-                          onClick={() => updateCaptainKyc(cap.id, 'Approved')}
-                        >
-                          <CheckCircle2 size={13} /> Approve
-                        </button>
-                      )}
-                      {cap.kycStatus === 'Pending' && (
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handleSensitiveKyc(cap, 'Rejected')}
-                        >
-                          <XCircle size={13} /> Reject
-                        </button>
-                      )}
-                      {cap.kycStatus === 'Approved' && (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => handleSensitiveKyc(cap, 'Suspended')}
-                        >
-                          <Ban size={13} /> Suspend
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="filter-bar">
+          {KYC_FILTERS.map((status) => (
+            <button
+              key={status}
+              type="button"
+              className={`chip ${filter === status ? 'active' : ''}`}
+              onClick={() => setFilter(status)}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+
+        <div className="mobile-list">
+          {filtered.map((cap) => (
+            <div key={cap.id} className="mobile-item-card">
+              <div className="mobile-item-top">
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{cap.name}</div>
+                  <div style={{ fontSize: 12, color: '#6b7280' }}>
+                    {cap.phone} · {cap.zone}
+                  </div>
+                </div>
+                <span className={kycBadge(cap.kycStatus)}>{cap.kycStatus}</span>
+              </div>
+
+              <div className="mobile-kv-row">
+                <span>
+                  <strong>{cap.vehicleType}</strong> · {cap.model} ({cap.vehicleNumber})
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <Star size={12} fill="#FDCB2D" color="#FDCB2D" /> {cap.rating}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {docChip('Aadhaar', cap.documents.aadhaar)}
+                {docChip('DL', cap.documents.drivingLicense)}
+                {docChip('Selfie+ID', cap.documents.selfieWithId)}
+                {docChip('RC', cap.documents.rcValid)}
+                {docChip('Insurance', cap.documents.insuranceValid)}
+              </div>
+
+              <div className="mobile-kv-row">
+                <span className={`badge ${cap.driverPassActive ? 'badge-blue' : 'badge-gray'}`}>
+                  {cap.driverPassActive ? '₹29 Zero-Comm Active' : 'No ₹29 Pass'}
+                </span>
+                <span style={{ fontSize: 12, color: '#4b5563' }}>
+                  Today ₹{cap.todayEarnings} · Wallet ₹{cap.walletBalance}
+                </span>
+              </div>
+
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setSelectedCaptain(cap)}
+                >
+                  <Eye size={13} /> Details
+                </button>
+                {cap.kycStatus !== 'Approved' && (
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() => updateCaptainKyc(cap.id, 'Approved')}
+                  >
+                    <CheckCircle2 size={13} /> Approve
+                  </button>
+                )}
+                {cap.kycStatus === 'Pending' && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => handleSensitiveKyc(cap, 'Rejected')}
+                  >
+                    <XCircle size={13} /> Reject
+                  </button>
+                )}
+                {cap.kycStatus === 'Approved' && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => handleSensitiveKyc(cap, 'Suspended')}
+                  >
+                    <Ban size={13} /> Suspend
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -225,7 +205,7 @@ export function CaptainsKycPage() {
               <div>
                 <h3 className="panel-title">{selectedCaptain.name}</h3>
                 <p className="panel-subtitle">
-                  {selectedCaptain.phone} · {selectedCaptain.zone} · Rating {selectedCaptain.rating} ★
+                  {selectedCaptain.phone} · {selectedCaptain.zone} · {selectedCaptain.rating} ★
                 </p>
               </div>
               <button
@@ -245,11 +225,11 @@ export function CaptainsKycPage() {
                 </div>
               </div>
               <div>
-                <div className="detail-label">Registration Plate</div>
+                <div className="detail-label">Plate Number</div>
                 <div className="detail-value">{selectedCaptain.vehicleNumber}</div>
               </div>
               <div>
-                <div className="detail-label">Availability &amp; KYC</div>
+                <div className="detail-label">Status &amp; KYC</div>
                 <div className="detail-value">
                   {selectedCaptain.onlineStatus} · {selectedCaptain.kycStatus}
                 </div>
@@ -257,46 +237,32 @@ export function CaptainsKycPage() {
               <div>
                 <div className="detail-label">Earnings &amp; Wallet</div>
                 <div className="detail-value">
-                  Today ₹{selectedCaptain.todayEarnings} · Wallet ₹{selectedCaptain.walletBalance}
+                  ₹{selectedCaptain.todayEarnings} · Wallet ₹{selectedCaptain.walletBalance}
                 </div>
               </div>
             </div>
 
             <div>
               <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                Rider Ride History ({captainRides.length} matching records)
+                Rider Ride History ({captainRides.length})
               </h4>
               {captainRides.length === 0 ? (
                 <div style={{ fontSize: 12, color: '#6b7280' }}>No rides recorded in current state.</div>
               ) : (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Ride</th>
-                        <th>Customer &amp; Route</th>
-                        <th>Fare</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {captainRides.map((r) => (
-                        <tr key={r.id}>
-                          <td style={{ fontWeight: 700 }}>{r.id}</td>
-                          <td>
-                            <div>{r.customerName}</div>
-                            <div style={{ fontSize: 11, color: '#6b7280' }}>
-                              {r.pickup} → {r.drop}
-                            </div>
-                          </td>
-                          <td>₹{r.fare}</td>
-                          <td>
-                            <span className="badge badge-gray">{r.status}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mobile-list">
+                  {captainRides.map((r) => (
+                    <div key={r.id} className="mobile-item-card">
+                      <div className="mobile-item-top">
+                        <strong style={{ fontSize: 12 }}>
+                          {r.id} · {r.customerName}
+                        </strong>
+                        <span className="badge badge-gray">{r.status}</span>
+                      </div>
+                      <div className="mobile-item-meta">
+                        {r.pickup} → {r.drop} · ₹{r.fare}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

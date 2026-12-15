@@ -16,7 +16,7 @@ const FLAG_META: Array<{
   },
   {
     key: 'sharedRidePassEnabled',
-    title: 'Shared Ride Preferences (Up to 7 Passengers)',
+    title: 'Shared Ride Preferences (Up to 7 Pax)',
     description: 'Allow Multi-passenger Maxi Cab & Travels Van shared booking in Ultra Pass.',
   },
   {
@@ -65,51 +65,50 @@ export function PlatformSettingsPage() {
     <div className="panel-card">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Global Feature Flags &amp; Safety Controls</h2>
-          <p className="panel-subtitle">
-            Real-time runtime toggles propagated to Customer and Captain mobile clients.
-          </p>
+          <h2 className="panel-title">Global Feature Flags &amp; Safety</h2>
+          <p className="panel-subtitle">Real-time runtime toggles for Customer &amp; Captain apps</p>
         </div>
-        <Sliders size={18} color="#a16207" />
+        <Sliders size={16} color="#a16207" />
       </div>
 
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div className="mobile-list">
         {FLAG_META.map((item) => {
           const enabled = featureFlags[item.key];
           return (
             <div
               key={item.key}
+              className="mobile-item-card"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 16,
-                padding: '16px 18px',
-                borderRadius: 14,
-                border: item.danger && enabled ? '1px solid #fecaca' : '1px solid #eceef2',
-                background: item.danger && enabled ? '#fef2f2' : '#ffffff',
+                borderColor: item.danger && enabled ? '#fecaca' : undefined,
+                background: item.danger && enabled ? '#fef2f2' : undefined,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                {item.danger && <AlertTriangle size={18} color="#dc2626" style={{ marginTop: 2 }} />}
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 15 }}>{item.title}</div>
-                  <div style={{ fontSize: 13, color: '#6b7280', marginTop: 2 }}>{item.description}</div>
+              <div className="mobile-item-top">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  {item.danger && (
+                    <AlertTriangle size={16} color="#dc2626" style={{ marginTop: 2, flexShrink: 0 }} />
+                  )}
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{item.title}</div>
+                    <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
+                      {item.description}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="toggle-switch"
-                onClick={() => handleToggle(item)}
-              >
-                <span className={`switch-track ${enabled ? 'on' : ''}`}>
-                  <span className="switch-thumb" />
-                </span>
-                <span style={{ minWidth: 56, textAlign: 'left' }}>
-                  {enabled ? 'Enabled' : 'Disabled'}
-                </span>
-              </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="toggle-switch"
+                  onClick={() => handleToggle(item)}
+                >
+                  <span className={`switch-track ${enabled ? 'on' : ''}`}>
+                    <span className="switch-thumb" />
+                  </span>
+                  <span style={{ fontSize: 12 }}>{enabled ? 'Enabled' : 'Disabled'}</span>
+                </button>
+              </div>
             </div>
           );
         })}

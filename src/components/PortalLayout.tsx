@@ -46,16 +46,16 @@ const SUPER_ADMIN_NAV = [
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Operations Overview',
   '/rides': 'Live Rides & Dispatch',
-  '/captains': 'Captains & KYC Verification',
-  '/customers': 'Customers & Ultra Wallets',
-  '/safety': 'Safety Center, SOS & Reports',
-  '/notifications': 'Admin Notifications Center',
-  '/super/overview': 'Super Admin — Executive Analytics',
-  '/super/passes': 'Super Admin — Pass Management & Preferences',
-  '/super/pricing': 'Super Admin — Fare & Surge Engine',
-  '/super/finance': 'Super Admin — Finance, Payments & Payouts',
-  '/super/admins': 'Super Admin — Admin RBAC & Audit Logs',
-  '/super/settings': 'Super Admin — Platform Governance',
+  '/captains': 'Captains & KYC',
+  '/customers': 'Customers & Wallets',
+  '/safety': 'Safety, SOS & Support',
+  '/notifications': 'Notifications',
+  '/super/overview': 'Executive Analytics',
+  '/super/passes': 'Pass Management',
+  '/super/pricing': 'Fare & Surge Engine',
+  '/super/finance': 'Finance & Payouts',
+  '/super/admins': 'Admin RBAC & Audit',
+  '/super/settings': 'Platform Settings',
 };
 
 export function PortalLayout() {
@@ -64,11 +64,12 @@ export function PortalLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signOutSheetOpen, setSignOutSheetOpen] = useState(false);
 
   if (!session) return null;
 
   const isSuperAdmin = session.role === 'SUPER_ADMIN';
-  const pageTitle = PAGE_TITLES[location.pathname] ?? 'Ultra Rapido Portal';
+  const pageTitle = PAGE_TITLES[location.pathname] ?? 'Ultra Rapido';
 
   const handleSwitchRole = () => {
     const nextRole = isSuperAdmin ? 'ADMIN' : 'SUPER_ADMIN';
@@ -76,11 +77,20 @@ export function PortalLayout() {
     if (nextRole === 'ADMIN' && location.pathname.startsWith('/super')) {
       navigate('/dashboard');
     }
+    setSidebarOpen(false);
   };
 
   return (
     <div className="portal-shell">
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+      {sidebarOpen && (
+        <div
+          className="drawer-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Portal navigation drawer">
         <div className="sidebar-brand">
           <img
             src="/ultra-logo.png"
@@ -90,7 +100,7 @@ export function PortalLayout() {
           <div style={{ flex: 1 }}>
             <div className="sidebar-brand-title">ULTRA RAPIDO</div>
             <div className="sidebar-brand-sub">
-              {isSuperAdmin ? 'SUPER ADMIN CONSOLE' : 'ADMIN OPERATIONS'}
+              {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN OPS'}
             </div>
           </div>
           <button
@@ -175,9 +185,19 @@ export function PortalLayout() {
             type="button"
             className="btn btn-outline btn-sm"
             style={{ width: '100%' }}
+            onClick={handleSwitchRole}
+          >
+            <ArrowLeftRight size={14} />
+            Switch to {isSuperAdmin ? 'Admin' : 'Super Admin'}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            style={{ width: '100%' }}
             onClick={() => {
-              logout();
-              navigate('/login');
+              setSidebarOpen(false);
+              setSignOutSheetOpen(true);
             }}
           >
             <LogOut size={14} />
@@ -203,22 +223,16 @@ export function PortalLayout() {
           <div className="topbar-right">
             <NotificationBell />
 
-            <span
+            <button
+              type="button"
               className={`role-pill ${
                 isSuperAdmin ? 'role-pill-super' : 'role-pill-admin'
               }`}
-            >
-              {isSuperAdmin ? <Crown size={14} /> : <UserCheck size={14} />}
-              {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}
-            </span>
-
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
               onClick={handleSwitchRole}
+              title="Tap to switch portal role"
             >
-              <ArrowLeftRight size={14} />
-              Switch to {isSuperAdmin ? 'Admin' : 'Super Admin'}
+              {isSuperAdmin ? <Crown size={12} /> : <UserCheck size={12} />}
+              {isSuperAdmin ? 'SUPER' : 'ADMIN'}
             </button>
           </div>
         </header>
@@ -226,10 +240,111 @@ export function PortalLayout() {
         <main className="page-content">
           <Outlet />
         </main>
+
+        <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <LayoutDashboard size={18} />
+            <span>Overview</span>
+          </NavLink>
+          <NavLink
+            to="/rides"
+            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <CarFront size={18} />
+            <span>Rides</span>
+          </NavLink>
+          <NavLink
+            to="/captains"
+            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <UserCheck size={18} />
+            <span>Riders</span>
+          </NavLink>
+          <NavLink
+            to="/notifications"
+            className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <Bell size={18} />
+            <span>Alerts</span>
+            {unreadCount > 0 && (
+              <span className="bottom-nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+            )}
+          </NavLink>
+          <button
+            type="button"
+            className="bottom-nav-item"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="More menu"
+          >
+            <Menu size={18} />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
 
       <NotificationToasts />
       <ConfirmDialog />
+
+      {signOutSheetOpen && (
+        <div
+          className="bottom-sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signout-sheet-title"
+          onClick={() => setSignOutSheetOpen(false)}
+        >
+          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="bottom-sheet-handle" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="avatar-circle">
+                {session.name
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)}
+              </div>
+              <div>
+                <h3 id="signout-sheet-title" style={{ fontSize: 16, fontWeight: 700 }}>
+                  Sign Out of Portal?
+                </h3>
+                <div style={{ fontSize: 12, color: '#6b7280' }}>
+                  {session.name} · {session.email}
+                </div>
+              </div>
+            </div>
+
+            <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.5 }}>
+              You will be signed out of the {isSuperAdmin ? 'Super Admin' : 'Admin Operations'}{' '}
+              session and returned to the sign-in screen.
+            </p>
+
+            <div style={{ display: 'grid', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-danger btn-lg"
+                onClick={() => {
+                  setSignOutSheetOpen(false);
+                  logout();
+                  navigate('/login');
+                }}
+              >
+                <LogOut size={16} />
+                Confirm Sign Out
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-lg"
+                onClick={() => setSignOutSheetOpen(false)}
+              >
+                Stay Signed In
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

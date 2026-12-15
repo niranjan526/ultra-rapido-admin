@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gauge, Tag, Plus, Save } from 'lucide-react';
+import { Gauge, Plus, Save, Tag } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import type { RateCardConfig } from '../../types/admin';
 
@@ -45,207 +45,182 @@ export function PricingEnginePage() {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <div className="panel-card">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Vehicle Rate Cards &amp; Peak Surge Engine</h2>
-            <p className="panel-subtitle">
-              Configure base fare, per-KM tariffs, surge multipliers, and Pass holder discounts across all 6
-              vehicle tiers.
-            </p>
+            <h2 className="panel-title">Rate Cards &amp; Surge Engine</h2>
+            <p className="panel-subtitle">Base fare, per-KM, surge &amp; pass discounts</p>
           </div>
           <Gauge size={18} color="#a16207" />
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Vehicle Class</th>
-                <th>Base Fare (₹)</th>
-                <th>Per KM (₹)</th>
-                <th>Surge Multiplier</th>
-                <th>Pass Discount (%)</th>
-                <th>Apply</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rateCards.map((card) => {
-                const current = getRate(card);
-                return (
-                  <tr key={card.vehicleType}>
-                    <td style={{ fontWeight: 700 }}>{card.vehicleType}</td>
-                    <td>
-                      <input
-                        type="number"
-                        className="text-input"
-                        style={{ width: 90, padding: '6px 8px' }}
-                        value={current.baseFare}
-                        onChange={(e) => setField(card.vehicleType, 'baseFare', Number(e.target.value))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        className="text-input"
-                        style={{ width: 90, padding: '6px 8px' }}
-                        value={current.perKmRate}
-                        onChange={(e) => setField(card.vehicleType, 'perKmRate', Number(e.target.value))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="1"
-                        max="3"
-                        className="text-input"
-                        style={{ width: 90, padding: '6px 8px' }}
-                        value={current.surgeMultiplier}
-                        onChange={(e) =>
-                          setField(card.vehicleType, 'surgeMultiplier', Number(e.target.value))
-                        }
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min="0"
-                        max="80"
-                        className="text-input"
-                        style={{ width: 90, padding: '6px 8px' }}
-                        value={current.passDiscountPct}
-                        onChange={(e) =>
-                          setField(card.vehicleType, 'passDiscountPct', Number(e.target.value))
-                        }
-                      />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => saveCard(card.vehicleType)}
-                      >
-                        <Save size={13} /> Update
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="mobile-list">
+          {rateCards.map((card) => {
+            const current = getRate(card);
+            return (
+              <div key={card.vehicleType} className="mobile-item-card">
+                <div className="mobile-item-top">
+                  <strong style={{ fontSize: 14 }}>{card.vehicleType}</strong>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => saveCard(card.vehicleType)}
+                  >
+                    <Save size={12} /> Update
+                  </button>
+                </div>
+
+                <div className="mobile-two-col">
+                  <div className="input-group">
+                    <label className="input-label">Base Fare (₹)</label>
+                    <input
+                      type="number"
+                      className="text-input"
+                      style={{ height: 36 }}
+                      value={current.baseFare}
+                      onChange={(e) => setField(card.vehicleType, 'baseFare', Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Per KM (₹)</label>
+                    <input
+                      type="number"
+                      className="text-input"
+                      style={{ height: 36 }}
+                      value={current.perKmRate}
+                      onChange={(e) => setField(card.vehicleType, 'perKmRate', Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Surge (x)</label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="1"
+                      max="3"
+                      className="text-input"
+                      style={{ height: 36 }}
+                      value={current.surgeMultiplier}
+                      onChange={(e) =>
+                        setField(card.vehicleType, 'surgeMultiplier', Number(e.target.value))
+                      }
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Pass Disc (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="80"
+                      className="text-input"
+                      style={{ height: 36 }}
+                      value={current.passDiscountPct}
+                      onChange={(e) =>
+                        setField(card.vehicleType, 'passDiscountPct', Number(e.target.value))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      <div className="two-col-grid">
-        <div className="panel-card">
-          <div className="panel-header">
-            <div>
-              <h2 className="panel-title">Promo Codes &amp; Campaigns</h2>
-              <p className="panel-subtitle">Toggle FREERIDE or launch new customer discounts</p>
-            </div>
-            <Tag size={18} color="#a16207" />
+      <div className="panel-card">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Promo Codes &amp; Campaigns</h2>
+            <p className="panel-subtitle">Toggle or launch customer discounts</p>
           </div>
-
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Discount</th>
-                  <th>Min Fare</th>
-                  <th>Redemptions</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {promos.map((promo) => (
-                  <tr key={promo.id}>
-                    <td style={{ fontWeight: 700 }}>{promo.code}</td>
-                    <td>₹{promo.discountAmount}</td>
-                    <td>₹{promo.minFare}</td>
-                    <td>{promo.usesCount}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="toggle-switch"
-                        onClick={() => togglePromo(promo.id)}
-                      >
-                        <span className={`switch-track ${promo.active ? 'on' : ''}`}>
-                          <span className="switch-thumb" />
-                        </span>
-                        <span>{promo.active ? 'Active' : 'Off'}</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Tag size={16} color="#a16207" />
         </div>
 
-        <div className="panel-card">
-          <div className="panel-header">
-            <div>
-              <h2 className="panel-title">Create New Promo Code</h2>
-              <p className="panel-subtitle">Instantly push coupon codes to Customer app checkout</p>
+        <div className="mobile-list">
+          {promos.map((promo) => (
+            <div key={promo.id} className="mobile-item-card">
+              <div className="mobile-item-top">
+                <div>
+                  <strong style={{ fontSize: 14 }}>{promo.code}</strong>
+                  <div style={{ fontSize: 12, color: '#6b7280' }}>
+                    ₹{promo.discountAmount} off · Min ₹{promo.minFare} · {promo.usesCount} uses
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="toggle-switch"
+                  onClick={() => togglePromo(promo.id)}
+                >
+                  <span className={`switch-track ${promo.active ? 'on' : ''}`}>
+                    <span className="switch-thumb" />
+                  </span>
+                  <span style={{ fontSize: 12 }}>{promo.active ? 'Active' : 'Off'}</span>
+                </button>
+              </div>
             </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="panel-card">
+        <div>
+          <h2 className="panel-title">Create New Promo Code</h2>
+          <p className="panel-subtitle">Push coupon codes to Customer checkout</p>
+        </div>
+
+        <form className="form-stack" onSubmit={handleCreatePromo}>
+          <div className="input-group">
+            <label className="input-label" htmlFor="promo-code-input">
+              Coupon Code
+            </label>
+            <input
+              id="promo-code-input"
+              type="text"
+              className="text-input"
+              placeholder="e.g. WEEKEND50"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value)}
+              required
+            />
           </div>
 
-          <form className="form-stack" onSubmit={handleCreatePromo}>
+          <div className="mobile-two-col">
             <div className="input-group">
-              <label className="input-label" htmlFor="promo-code-input">
-                Coupon Code
+              <label className="input-label" htmlFor="promo-discount-input">
+                Discount (₹)
               </label>
               <input
-                id="promo-code-input"
-                type="text"
+                id="promo-discount-input"
+                type="number"
                 className="text-input"
-                placeholder="e.g. WEEKEND50"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
+                value={discountAmt}
+                min={5}
+                onChange={(e) => setDiscountAmt(Number(e.target.value))}
                 required
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div className="input-group">
-                <label className="input-label" htmlFor="promo-discount-input">
-                  Discount (₹)
-                </label>
-                <input
-                  id="promo-discount-input"
-                  type="number"
-                  className="text-input"
-                  value={discountAmt}
-                  min={5}
-                  onChange={(e) => setDiscountAmt(Number(e.target.value))}
-                  required
-                />
-              </div>
-
-              <div className="input-group">
-                <label className="input-label" htmlFor="promo-minfare-input">
-                  Min Fare (₹)
-                </label>
-                <input
-                  id="promo-minfare-input"
-                  type="number"
-                  className="text-input"
-                  value={minFare}
-                  min={0}
-                  onChange={(e) => setMinFare(Number(e.target.value))}
-                  required
-                />
-              </div>
+            <div className="input-group">
+              <label className="input-label" htmlFor="promo-minfare-input">
+                Min Fare (₹)
+              </label>
+              <input
+                id="promo-minfare-input"
+                type="number"
+                className="text-input"
+                value={minFare}
+                min={0}
+                onChange={(e) => setMinFare(Number(e.target.value))}
+                required
+              />
             </div>
+          </div>
 
-            <button type="submit" className="btn btn-dark" style={{ marginTop: 4 }}>
-              <Plus size={16} /> Publish Promo Code
-            </button>
-          </form>
-        </div>
+          <button type="submit" className="btn btn-dark">
+            <Plus size={15} /> Publish Promo Code
+          </button>
+        </form>
       </div>
     </div>
   );

@@ -49,190 +49,164 @@ export function FinancePayoutsPage() {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-top">
-            <span style={{ fontSize: 13, color: '#6b7280', fontWeight: 500 }}>Pending Captain Payouts</span>
-            <div className="kpi-icon-box" style={{ background: '#fff3c4', color: '#a16207' }}>
-              <Wallet size={18} />
+            <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 600 }}>Pending Payouts</span>
+            <div className="kpi-icon-box" style={{ background: '#fff3c4', color: '#a16207', width: 28, height: 28 }}>
+              <Wallet size={15} />
             </div>
           </div>
           <div className="kpi-value">₹{pendingAmount.toLocaleString()}</div>
-          <div className="kpi-sub">Awaiting UPI settlement sign-off</div>
+          <div className="kpi-sub" style={{ fontSize: 11 }}>Awaiting UPI sign-off</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span style={{ fontSize: 13, color: '#6b7280', fontWeight: 500 }}>Disbursed Today</span>
-            <div className="kpi-icon-box" style={{ background: '#dcfce7', color: '#166534' }}>
-              <CheckCircle2 size={18} />
+            <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 600 }}>Disbursed Today</span>
+            <div className="kpi-icon-box" style={{ background: '#dcfce7', color: '#166534', width: 28, height: 28 }}>
+              <CheckCircle2 size={15} />
             </div>
           </div>
           <div className="kpi-value">₹{totalDisbursed.toLocaleString()}</div>
-          <div className="kpi-sub">Settled directly to Captain UPI IDs</div>
+          <div className="kpi-sub" style={{ fontSize: 11 }}>Settled to Captain UPI</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span style={{ fontSize: 13, color: '#6b7280', fontWeight: 500 }}>₹29 Driver Pass Subscriptions</span>
-            <div className="kpi-icon-box" style={{ background: '#dbeafe', color: '#1e40af' }}>
-              <Wallet size={18} />
+            <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 600 }}>₹29 Driver Pass</span>
+            <div className="kpi-icon-box" style={{ background: '#dbeafe', color: '#1e40af', width: 28, height: 28 }}>
+              <Wallet size={15} />
             </div>
           </div>
           <div className="kpi-value">₹{(driverPassCount * 29).toLocaleString()}</div>
-          <div className="kpi-sub">{driverPassCount} Captains keeping 100% ride fare</div>
+          <div className="kpi-sub" style={{ fontSize: 11 }}>{driverPassCount} active captains</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span style={{ fontSize: 13, color: '#6b7280', fontWeight: 500 }}>Ride Collections &amp; Refunds</span>
-            <div className="kpi-icon-box" style={{ background: '#f3e8ff', color: '#6b21a8' }}>
-              <Receipt size={18} />
+            <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 600 }}>Collections</span>
+            <div className="kpi-icon-box" style={{ background: '#f3e8ff', color: '#6b21a8', width: 28, height: 28 }}>
+              <Receipt size={15} />
             </div>
           </div>
           <div className="kpi-value">₹{completedFareVolume.toLocaleString()}</div>
-          <div className="kpi-sub">Refunds issued: ₹{refundTotal.toLocaleString()}</div>
+          <div className="kpi-sub" style={{ fontSize: 11 }}>Refunds: ₹{refundTotal.toLocaleString()}</div>
         </div>
       </div>
 
       <div className="panel-card">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Captain UPI Payout Queue</h2>
-            <p className="panel-subtitle">
-              Approve or hold instant UPI withdrawals requested from Captain Earnings &amp; Wallet.
-            </p>
-          </div>
+        <div>
+          <h2 className="panel-title">Captain UPI Payout Queue</h2>
+          <p className="panel-subtitle">Approve or hold instant Captain UPI withdrawals</p>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Request ID</th>
-                <th>Captain</th>
-                <th>UPI Destination</th>
-                <th>Trips</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Approval</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payouts.map((req) => (
-                <tr key={req.id}>
-                  <td>
-                    <div style={{ fontWeight: 700 }}>{req.id}</div>
-                    <div style={{ fontSize: 11, color: '#9ca3af' }}>{req.requestedAt}</div>
-                  </td>
-                  <td style={{ fontWeight: 600 }}>{req.captainName}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{req.upiId}</td>
-                  <td>{req.tripsCount} trips</td>
-                  <td style={{ fontWeight: 700, fontSize: 15 }}>₹{req.amount.toLocaleString()}</td>
-                  <td>
-                    <span className={badgeForStatus(req.status)}>{req.status}</span>
-                  </td>
-                  <td>
-                    <div className="actions-row">
-                      {req.status !== 'Processed' && (
-                        <button
-                          type="button"
-                          className="btn btn-success btn-sm"
-                          onClick={() => handlePayoutAction(req, 'Processed')}
-                        >
-                          <CheckCircle2 size={13} /> Release UPI
-                        </button>
-                      )}
-                      {req.status === 'Pending' && (
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handlePayoutAction(req, 'Held')}
-                        >
-                          <PauseCircle size={13} /> Hold
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mobile-list">
+          {payouts.map((req) => (
+            <div key={req.id} className="mobile-item-card">
+              <div className="mobile-item-top">
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>
+                    {req.id} · {req.captainName}
+                  </div>
+                  <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#4b5563' }}>
+                    {req.upiId}
+                  </div>
+                </div>
+                <span className={badgeForStatus(req.status)}>{req.status}</span>
+              </div>
+
+              <div className="mobile-kv-row">
+                <span>
+                  {req.tripsCount} trips · {req.requestedAt}
+                </span>
+                <strong style={{ fontSize: 15 }}>₹{req.amount.toLocaleString()}</strong>
+              </div>
+
+              <div className="actions-row">
+                {req.status !== 'Processed' && (
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() => handlePayoutAction(req, 'Processed')}
+                  >
+                    <CheckCircle2 size={13} /> Release UPI
+                  </button>
+                )}
+                {req.status === 'Pending' && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => handlePayoutAction(req, 'Held')}
+                  >
+                    <PauseCircle size={13} /> Hold
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="panel-card">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Payment Records, Transactions &amp; Refunds</h2>
-            <p className="panel-subtitle">
-              Customer ride payments, pass purchases, wallet credits, captain payouts, and refunds.
-            </p>
-          </div>
-          <div className="filter-bar">
-            {(['All', 'Completed', 'Pending', 'Refunded', 'Held'] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={`chip ${txnFilter === status ? 'active' : ''}`}
-                onClick={() => setTxnFilter(status)}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+        <div>
+          <h2 className="panel-title">Payments, Transactions &amp; Refunds</h2>
+          <p className="panel-subtitle">Customer payments, pass purchases, payouts &amp; refunds</p>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Txn ID</th>
-                <th>Type &amp; Reference</th>
-                <th>Party</th>
-                <th>Mode</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTxns.map((txn) => (
-                <tr key={txn.id}>
-                  <td>
-                    <div style={{ fontWeight: 700 }}>{txn.id}</div>
-                    <div style={{ fontSize: 11, color: '#9ca3af' }}>{txn.timestamp}</div>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{txn.kind}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>Ref: {txn.referenceId}</div>
-                  </td>
-                  <td>{txn.partyName}</td>
-                  <td>{txn.mode}</td>
-                  <td style={{ fontWeight: 700 }}>₹{txn.amount.toLocaleString()}</td>
-                  <td>
-                    <span className={badgeForStatus(txn.status)}>{txn.status}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => setSelectedTxn(txn)}
-                    >
-                      <Eye size={13} /> View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="filter-bar">
+          {(['All', 'Completed', 'Pending', 'Refunded', 'Held'] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              className={`chip ${txnFilter === status ? 'active' : ''}`}
+              onClick={() => setTxnFilter(status)}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+
+        <div className="mobile-list">
+          {filteredTxns.map((txn) => (
+            <div key={txn.id} className="mobile-item-card">
+              <div className="mobile-item-top">
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>
+                    {txn.id} · {txn.kind}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#6b7280' }}>
+                    {txn.partyName} · Ref: {txn.referenceId}
+                  </div>
+                </div>
+                <span className={badgeForStatus(txn.status)}>{txn.status}</span>
+              </div>
+
+              <div className="mobile-kv-row">
+                <span>
+                  {txn.mode} · {txn.timestamp}
+                </span>
+                <strong style={{ fontSize: 14 }}>₹{txn.amount.toLocaleString()}</strong>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setSelectedTxn(txn)}
+                >
+                  <Eye size={13} /> View Details
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
       {selectedTxn && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Transaction details">
-          <div className="modal-card modal-card-sm">
+          <div className="modal-card">
             <div className="modal-header">
               <div>
                 <h3 className="panel-title">Transaction {selectedTxn.id}</h3>
