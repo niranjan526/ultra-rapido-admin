@@ -1,103 +1,94 @@
-import {
-  AlertTriangle,
-  CarFront,
-  CheckCircle2,
-  CreditCard,
-  MapPin,
-  RefreshCw,
-  Route,
-  ShieldCheck,
-  UserPlus,
-  Users,
-  XCircle,
-  type LucideIcon,
-} from 'lucide-react';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS } from '../theme/tokens';
+import type { BadgeTone } from '../components/ui/StatusBadge';
 import type { NotificationCategory } from '../types/notification';
+
+export type IoniconName = keyof typeof Ionicons.glyphMap;
 
 export interface NotificationCategoryMeta {
   label: string;
-  icon: LucideIcon;
+  icon: IoniconName;
   bg: string;
   color: string;
-  badgeClass: string;
+  badgeTone: BadgeTone;
 }
 
 export const NOTIFICATION_CATEGORY_META: Record<NotificationCategory, NotificationCategoryMeta> = {
   customer_registration: {
     label: 'Customer Registration',
-    icon: Users,
-    bg: '#dbeafe',
-    color: '#1e40af',
-    badgeClass: 'badge-blue',
+    icon: 'people-outline',
+    bg: COLORS.blueBg,
+    color: COLORS.blueDark,
+    badgeTone: 'blue',
   },
   rider_registration: {
     label: 'Rider Registration',
-    icon: UserPlus,
-    bg: '#f3e8ff',
-    color: '#6b21a8',
-    badgeClass: 'badge-blue',
+    icon: 'person-add-outline',
+    bg: COLORS.purpleBg,
+    color: COLORS.purpleText,
+    badgeTone: 'blue',
   },
   rider_verification: {
     label: 'Rider Verification',
-    icon: ShieldCheck,
-    bg: '#dcfce7',
-    color: '#166534',
-    badgeClass: 'badge-green',
+    icon: 'shield-checkmark-outline',
+    bg: COLORS.greenBg,
+    color: COLORS.greenDark,
+    badgeTone: 'green',
   },
   ride_booking: {
     label: 'New Ride Booking',
-    icon: CarFront,
-    bg: '#fef3c7',
-    color: '#b45309',
-    badgeClass: 'badge-yellow',
+    icon: 'car-outline',
+    bg: COLORS.amberBg,
+    color: COLORS.amberText,
+    badgeTone: 'yellow',
   },
   ride_cancellation: {
     label: 'Ride Cancellation',
-    icon: XCircle,
-    bg: '#fee2e2',
-    color: '#dc2626',
-    badgeClass: 'badge-red',
+    icon: 'close-circle-outline',
+    bg: COLORS.redBg,
+    color: COLORS.red,
+    badgeTone: 'red',
   },
   ride_completion: {
     label: 'Ride Completion',
-    icon: CheckCircle2,
-    bg: '#dcfce7',
-    color: '#166534',
-    badgeClass: 'badge-green',
+    icon: 'checkmark-circle-outline',
+    bg: COLORS.greenBg,
+    color: COLORS.greenDark,
+    badgeTone: 'green',
   },
   rider_reassignment: {
     label: 'Rider Reassignment',
-    icon: RefreshCw,
-    bg: '#dbeafe',
-    color: '#1e40af',
-    badgeClass: 'badge-blue',
+    icon: 'swap-horizontal-outline',
+    bg: COLORS.blueBg,
+    color: COLORS.blueDark,
+    badgeTone: 'blue',
   },
   route_pass: {
     label: 'Route Pass',
-    icon: Route,
-    bg: '#dbeafe',
-    color: '#1e40af',
-    badgeClass: 'badge-blue',
+    icon: 'git-branch-outline',
+    bg: COLORS.blueBg,
+    color: COLORS.blueDark,
+    badgeTone: 'blue',
   },
   distance_pass: {
     label: 'Distance Pass',
-    icon: MapPin,
-    bg: '#fef3c7',
-    color: '#b45309',
-    badgeClass: 'badge-yellow',
+    icon: 'location-outline',
+    bg: COLORS.amberBg,
+    color: COLORS.amberText,
+    badgeTone: 'yellow',
   },
   payment_update: {
     label: 'Payment & Payout',
-    icon: CreditCard,
-    bg: '#dcfce7',
-    color: '#166534',
-    badgeClass: 'badge-green',
+    icon: 'card-outline',
+    bg: COLORS.greenBg,
+    color: COLORS.greenDark,
+    badgeTone: 'green',
   },
   system_alert: {
     label: 'System Alert',
-    icon: AlertTriangle,
-    bg: '#fee2e2',
-    color: '#dc2626',
-    badgeClass: 'badge-red',
+    icon: 'warning-outline',
+    bg: COLORS.redBg,
+    color: COLORS.red,
+    badgeTone: 'red',
   },
 };

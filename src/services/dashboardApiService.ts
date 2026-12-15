@@ -1,12 +1,7 @@
 import type { AdminNotification } from '../types/notification';
 
-const env =
-  typeof import.meta !== 'undefined'
-    ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    : undefined;
-
-const API_BASE_URL = env?.VITE_API_BASE_URL;
-const WS_URL = env?.VITE_WS_URL;
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+const WS_URL = process.env.EXPO_PUBLIC_WS_URL;
 
 export const REQUIRED_BACKEND_ENDPOINTS = [
   'GET /api/admin/overview',

@@ -1,61 +1,94 @@
-import { AlertTriangle, X } from 'lucide-react';
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import { useNotifications } from '../context/NotificationContext';
+import { COLORS } from '../theme/tokens';
+import { AppButton } from './ui/AppButton';
+import { InFrameModal } from './ui/InFrameModal';
 
 export function ConfirmDialog() {
   const { confirmDialog, closeConfirmDialog } = useNotifications();
 
   if (!confirmDialog) return null;
-
   const isDanger = confirmDialog.tone === 'danger';
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
-      <div className="modal-card modal-card-sm">
-        <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              className="kpi-icon-box"
-              style={{
-                background: isDanger ? '#fee2e2' : '#fff3c4',
-                color: isDanger ? '#dc2626' : '#a16207',
-              }}
-            >
-              <AlertTriangle size={18} />
-            </div>
-            <h3 id="confirm-dialog-title" className="panel-title">
-              {confirmDialog.title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={closeConfirmDialog}
-            aria-label="Close confirmation dialog"
-          >
-            <X size={14} />
-          </button>
-        </div>
+    <InFrameModal
+      visible={Boolean(confirmDialog)}
+      onClose={closeConfirmDialog}
+      variant="center"
+      testID="confirm-dialog-backdrop"
+    >
+      <View style={styles.header}>
+        <View
+          style={[
+            styles.iconBox,
+            { backgroundColor: isDanger ? COLORS.redBg : COLORS.amberBg },
+          ]}
+        >
+          <Ionicons
+            name="warning-outline"
+            size={20}
+            color={isDanger ? COLORS.red : COLORS.amberText}
+          />
+        </View>
+        <Text style={styles.title}>{confirmDialog.title}</Text>
+      </View>
 
-        <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.6 }}>
-          {confirmDialog.message}
-        </p>
+      <Text style={styles.message}>{confirmDialog.message}</Text>
 
-        <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-          <button type="button" className="btn btn-outline btn-sm" onClick={closeConfirmDialog}>
-            {confirmDialog.cancelLabel ?? 'Cancel'}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${isDanger ? 'btn-danger' : 'btn-primary'}`}
-            onClick={() => {
-              confirmDialog.onConfirm();
-              closeConfirmDialog();
-            }}
-          >
-            {confirmDialog.confirmLabel ?? 'Confirm'}
-          </button>
-        </div>
-      </div>
-    </div>
+      <View style={styles.actions}>
+        <AppButton
+          label={confirmDialog.cancelLabel ?? 'Cancel'}
+          variant="outline"
+          size="sm"
+          onPress={closeConfirmDialog}
+          style={styles.flex1}
+        />
+        <AppButton
+          label={confirmDialog.confirmLabel ?? 'Confirm'}
+          variant={isDanger ? 'danger' : 'primary'}
+          size="sm"
+          onPress={() => {
+            confirmDialog.onConfirm();
+            closeConfirmDialog();
+          }}
+          style={styles.flex1}
+        />
+      </View>
+    </InFrameModal>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  message: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 20,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  flex1: {
+    flex: 1,
+  },
+});

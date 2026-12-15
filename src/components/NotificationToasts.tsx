@@ -1,56 +1,118 @@
-import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNotifications } from '../context/NotificationContext';
+import { COLORS } from '../theme/tokens';
 import { NOTIFICATION_CATEGORY_META } from '../utils/notificationMeta';
 
 export function NotificationToasts() {
   const { toasts, dismissToast, markAsRead } = useNotifications();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   if (toasts.length === 0) return null;
 
   return (
-    <div className="toast-container" aria-live="polite" aria-label="Live notifications">
+    <View style={styles.container} pointerEvents="box-none" testID="toast-container">
       {toasts.map((toast) => {
         const meta = NOTIFICATION_CATEGORY_META[toast.category];
-        const Icon = meta.icon;
+        const borderLeftColor =
+          toast.severity === 'critical'
+            ? COLORS.red
+            : toast.severity === 'success'
+            ? COLORS.green
+            : toast.severity === 'warning'
+            ? '#D97706'
+            : COLORS.brandYellow;
+
         return (
-          <div key={toast.id} className={`toast-card ${toast.severity}`}>
-            <div className="notif-icon-box" style={{ background: meta.bg, color: meta.color }}>
-              <Icon size={16} />
-            </div>
-            <div
-              style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-              onClick={() => {
+          <View
+            key={toast.id}
+            style={[styles.card, { borderLeftColor }]}
+            testID="toast-card"
+          >
+            <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
+              <Ionicons name={meta.icon} size={16} color={meta.color} />
+            </View>
+            <Pressable
+              style={styles.body}
+              onPress={() => {
                 markAsRead(toast.id);
                 dismissToast(toast.id);
-                navigate(toast.targetRoute);
+                router.push(toast.targetRoute as Href);
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#1a1c1c' }}>{toast.title}</div>
-              <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2, lineHeight: 1.4 }}>
-                {toast.message}
-              </div>
-              <div style={{ fontSize: 11, color: '#6f5600', fontWeight: 600, marginTop: 4 }}>
-                Open {meta.label} →
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              aria-label="Dismiss notification"
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: '#6b7280',
-                padding: 2,
-              }}
+              <Text style={styles.title}>{toast.title}</Text>
+              <Text style={styles.message}>{toast.message}</Text>
+              <Text style={styles.link}>Open {meta.label} →</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => dismissToast(toast.id)}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss notification"
+              style={styles.closeBtn}
             >
-              <X size={14} />
-            </button>
-          </div>
+              <Ionicons name="close" size={16} color={COLORS.textSubtle} />
+            </Pressable>
+          </View>
         );
       })}
-    </div>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    top: 62,
+    left: 12,
+    right: 12,
+    zIndex: 70,
+    gap: 8,
+  },
+  card: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderLeftWidth: 4,
+    borderRadius: 12,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 14,
+    elevation: 10,
+  },
+  iconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    flex: 1,
+    gap: 2,
+  },
+  title: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkDark,
+  },
+  message: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 16,
+  },
+  link: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.brandGoldDark,
+    marginTop: 2,
+  },
+  closeBtn: {
+    padding: 2,
+  },
+});
