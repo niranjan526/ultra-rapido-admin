@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { authService } from '../services/authService';
 import type {
   AuthActionResult,
@@ -12,8 +12,9 @@ import type {
 
 interface AuthContextValue {
   session: PortalSession | null;
+  isHydrated: boolean;
   isAuthenticated: boolean;
-  login: (role: PortalRole, email?: string) => void;
+  login: (role: PortalRole, email?: string) => Promise<void>;
   loginWithCredentials: (payload: LoginPayload) => Promise<AuthActionResult<PortalSession>>;
   signup: (payload: SignupPayload) => Promise<AuthActionResult<AuthUserRecord>>;
   requestPasswordResetOtp: (
@@ -21,19 +22,30 @@ interface AuthContextValue {
   ) => Promise<AuthActionResult<{ devOtpPreview: string; maskedTarget: string }>>;
   verifyResetOtp: (identifier: string, otp: string) => Promise<AuthActionResult>;
   resetPassword: (payload: ResetPasswordPayload) => Promise<AuthActionResult>;
-  switchRole: (role: PortalRole) => void;
-  logout: () => void;
+  switchRole: (role: PortalRole) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<PortalSession | null>(() =>
-    authService.getStoredSession()
-  );
+  const [session, setSession] = useState<PortalSession | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
 
-  const login = (role: PortalRole, email?: string) => {
-    const next = authService.loginDemo(role, email);
+  useEffect(() => {
+    let mounted = true;
+    void authService.getStoredSession().then((stored) => {
+      if (!mounted) return;
+      setSession(stored);
+      setIsHydrated(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const login = async (role: PortalRole, email?: string) => {
+    const next = await authService.loginDemo(role, email);
     setSession(next);
   };
 
@@ -61,21 +73,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return authService.resetPassword(payload);
   };
 
-  const switchRole = (role: PortalRole) => {
+  const switchRole = async (role: PortalRole) => {
     if (!session) {
-      login(role);
+      await login(role);
       return;
     }
     const updated: PortalSession = {
       ...session,
       role,
     };
-    authService.persistSession(updated);
+    await authService.persistSession(updated);
     setSession(updated);
   };
 
-  const logout = () => {
-    authService.logout();
+  const logout = async () => {
+    await authService.logout();
     setSession(null);
   };
 
@@ -83,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         session,
+        isHydrated,
         isAuthenticated: Boolean(session),
         login,
         loginWithCredentials,
