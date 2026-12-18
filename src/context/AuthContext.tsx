@@ -3,12 +3,14 @@ import { authService } from '../services/authService';
 import type {
   AuthActionResult,
   AuthUserRecord,
+  ChangePasswordPayload,
   CityAdminSignupPayload,
   LoginPayload,
   PortalRole,
   PortalSession,
   ResetPasswordPayload,
   SuperAdminSignupPayload,
+  UpdateProfilePayload,
 } from '../types/auth';
 
 interface AuthContextValue {
@@ -23,6 +25,8 @@ interface AuthContextValue {
   ) => Promise<AuthActionResult<{ devOtpPreview: string; maskedTarget: string }>>;
   verifyResetOtp: (identifier: string, otp: string) => Promise<AuthActionResult>;
   resetPassword: (payload: ResetPasswordPayload) => Promise<AuthActionResult>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<AuthActionResult<PortalSession>>;
+  changePassword: (payload: ChangePasswordPayload) => Promise<AuthActionResult>;
   switchRole: (role: PortalRole) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -73,6 +77,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return authService.resetPassword(payload);
   };
 
+  const updateProfile = async (payload: UpdateProfilePayload) => {
+    if (!session) {
+      return { ok: false, message: 'No active session found.' };
+    }
+    const result = await authService.updateProfile(session, payload);
+    if (result.ok && result.data) {
+      setSession(result.data);
+    }
+    return result;
+  };
+
+  const changePassword = async (payload: ChangePasswordPayload) => {
+    if (!session) {
+      return { ok: false, message: 'No active session found.' };
+    }
+    return authService.changePassword(session, payload);
+  };
+
   const switchRole = async (role: PortalRole) => {
     if (!session) return;
     if (role === 'SUPER_ADMIN' && session.accountRole !== 'SUPER_ADMIN') {
@@ -103,6 +125,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         requestPasswordResetOtp,
         verifyResetOtp,
         resetPassword,
+        updateProfile,
+        changePassword,
         switchRole,
         logout,
       }}

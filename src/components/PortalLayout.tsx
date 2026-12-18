@@ -45,6 +45,7 @@ const SUPER_ADMIN_NAV: NavItem[] = [
   { href: '/super/finance', path: '/super/finance', label: 'Finance & Payouts', icon: 'cash-outline' },
   { href: '/super/admins', path: '/super/admins', label: 'Admin RBAC & Audit', icon: 'ribbon-outline' },
   { href: '/super/settings', path: '/super/settings', label: 'Platform Settings', icon: 'settings-outline' },
+  { href: '/super/profile' as Href, path: '/super/profile', label: 'Super Admin Profile', icon: 'person-circle-outline' },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -61,6 +62,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/super/finance': 'Finance & Payouts',
   '/super/admins': 'Admin RBAC & Audit',
   '/super/settings': 'Platform Settings',
+  '/super/profile': 'Super Admin Profile',
 };
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {

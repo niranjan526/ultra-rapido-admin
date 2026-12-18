@@ -2,12 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   AuthActionResult,
   AuthUserRecord,
+  ChangePasswordPayload,
   CityAdminSignupPayload,
   LoginPayload,
   PortalRole,
   PortalSession,
   ResetPasswordPayload,
   SuperAdminSignupPayload,
+  UpdateProfilePayload,
 } from '../types/auth';
 
 const SESSION_KEY = 'ultra_rapido_auth_session_v1';
@@ -116,6 +118,36 @@ function createSessionFromUser(user: AuthUserRecord, roleOverride?: PortalRole):
     accountRole: user.accountRole,
     zone: user.zone,
     token: `ur-session-${user.id}-${Date.now()}`,
+    twoFactorEnabled: true,
+    notificationPrefs: {
+      rideAlerts: true,
+      passAlerts: true,
+      sosEscalations: true,
+      substituteEvents: true,
+    },
+    superSecurityPrefs: {
+      failedLoginAlerts: true,
+      roleMutationAlerts: true,
+      sensitiveActionConfirm: true,
+    },
+    loginHistory: [
+      {
+        id: `lh-${Date.now()}`,
+        device: 'Super Admin Portal · Web/OTP Verified',
+        location: user.zone || 'All Cities',
+        timestamp: 'Current session · Just now',
+        method: 'Password + OTP',
+        status: 'Success',
+      },
+      {
+        id: 'lh-prev-super',
+        device: 'Hardware-Verified Chrome Desktop Frame',
+        location: 'Hyderabad HQ',
+        timestamp: 'Yesterday · 20:42',
+        method: 'Password + OTP',
+        status: 'Success',
+      },
+    ],
     issuedAt: new Date().toISOString(),
   };
 }
@@ -370,6 +402,92 @@ export const authService = {
     return {
       ok: true,
       message: 'Password has been reset successfully. Sign in with your new password.',
+    };
+  },
+
+  async updateProfile(
+    currentSession: PortalSession,
+    payload: UpdateProfilePayload
+  ): Promise<AuthActionResult<PortalSession>> {
+    if (API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/api/auth/profile`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${currentSession.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as AuthActionResult<PortalSession>;
+      if (json.ok && json.data) await this.persistSession(json.data);
+      return json;
+    }
+
+    const users = await loadUsers();
+    const cleanPhone = normalizePhone(payload.phone);
+    const updatedUsers = users.map((u) =>
+      u.id === currentSession.id
+        ? {
+            ...u,
+            name: payload.name.trim(),
+            phone: cleanPhone || u.phone,
+            zone: payload.zone.trim() || u.zone,
+          }
+        : u
+    );
+    await saveUsers(updatedUsers);
+
+    const updatedSession: PortalSession = {
+      ...currentSession,
+      name: payload.name.trim(),
+      phone: cleanPhone || currentSession.phone,
+      zone: payload.zone.trim() || currentSession.zone,
+      photoUrl: payload.photoUrl,
+      twoFactorEnabled: payload.twoFactorEnabled ?? currentSession.twoFactorEnabled,
+      notificationPrefs: payload.notificationPrefs ?? currentSession.notificationPrefs,
+      superSecurityPrefs: payload.superSecurityPrefs ?? currentSession.superSecurityPrefs,
+    };
+    await this.persistSession(updatedSession);
+    return {
+      ok: true,
+      message: 'Super Admin profile and security preferences saved.',
+      data: updatedSession,
+    };
+  },
+
+  async changePassword(
+    currentSession: PortalSession,
+    payload: ChangePasswordPayload
+  ): Promise<AuthActionResult> {
+    if (API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${currentSession.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      return (await res.json()) as AuthActionResult;
+    }
+
+    const users = await loadUsers();
+    const idx = users.findIndex((u) => u.id === currentSession.id);
+    if (idx === -1) {
+      return { ok: false, message: 'Signed-in Super Admin account record could not be located.' };
+    }
+    if (users[idx].password !== payload.currentPassword) {
+      return { ok: false, message: 'Current password is incorrect.' };
+    }
+    if (payload.newPassword === payload.currentPassword) {
+      return { ok: false, message: 'New password must be different from your current password.' };
+    }
+
+    users[idx] = { ...users[idx], password: payload.newPassword };
+    await saveUsers(users);
+    return {
+      ok: true,
+      message: 'Super Admin password updated securely.',
     };
   },
 
