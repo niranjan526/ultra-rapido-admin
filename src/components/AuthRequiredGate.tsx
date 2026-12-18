@@ -1,15 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/tokens';
-import { AppButton } from './ui/AppButton';
 import { AppCard } from './ui/AppCard';
 
 const LOGO = require('../../assets/ultra-logo.png');
 
 export function AuthRequiredGate() {
-  const router = useRouter();
-
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <AppCard style={styles.card}>
@@ -19,16 +15,9 @@ export function AuthRequiredGate() {
         </View>
         <Text style={styles.title}>Authentication Required</Text>
         <Text style={styles.desc}>
-          Protected dashboard routes require an active authenticated administrator session. Sign in
-          to continue.
+          Protected dashboard routes require an active authenticated administrator session. Sign-in
+          and signup screens are maintained separately in the authentication branch.
         </Text>
-        <AppButton
-          label="Go to Sign In"
-          variant="primary"
-          size="lg"
-          onPress={() => router.replace('/login')}
-          icon={<Ionicons name="log-in-outline" size={16} color={COLORS.inkDark} />}
-        />
       </AppCard>
     </ScrollView>
   );

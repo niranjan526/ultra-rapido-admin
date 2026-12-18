@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AuthRequiredGate } from '../components/AuthRequiredGate';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/tokens';
 
@@ -15,10 +16,10 @@ export default function IndexScreen() {
   }
 
   if (!session) {
-    return <Redirect href="/login" />;
+    return <AuthRequiredGate />;
   }
 
-  return <Redirect href="/dashboard" />;
+  return <Redirect href="/profile" />;
 }
 
 const styles = StyleSheet.create({
