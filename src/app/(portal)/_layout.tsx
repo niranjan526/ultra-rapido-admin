@@ -1,5 +1,6 @@
-import { Redirect, Slot } from 'expo-router';
+import { Slot } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AuthRequiredGate } from '../../components/AuthRequiredGate';
 import { PortalLayout } from '../../components/PortalLayout';
 import { AdminProvider } from '../../context/AdminContext';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +19,7 @@ export default function PortalGroupLayout() {
   }
 
   if (!session) {
-    return <Redirect href="/login" />;
+    return <AuthRequiredGate />;
   }
 
   return (
