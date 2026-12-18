@@ -4,21 +4,47 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SuperAdminGuard } from '../../../components/SuperAdminGuard';
 import { AppButton } from '../../../components/ui/AppButton';
 import { AppCard } from '../../../components/ui/AppCard';
+import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useAdmin } from '../../../context/AdminContext';
 import { COLORS } from '../../../theme/tokens';
 
 export default function SuperOverviewScreen() {
-  const { rides, captains, passPlans, payouts, adminUsers, auditLogs } = useAdmin();
+  const {
+    rides,
+    captains,
+    customers,
+    passPlans,
+    routePasses,
+    distancePasses,
+    cities,
+    commissionRules,
+    payouts,
+    adminUsers,
+    auditLogs,
+    safetyTickets,
+    serviceHealth,
+  } = useAdmin();
   const router = useRouter();
 
   const grossRideRevenue = rides
     .filter((r) => r.status !== 'Cancelled')
     .reduce((sum, r) => sum + r.fare, 0);
+  const passRevenue =
+    routePasses.reduce((sum, p) => sum + p.price, 0) +
+    distancePasses.reduce((sum, p) => sum + p.price, 0);
+  const avgCommPct =
+    commissionRules.reduce((s, r) => s + r.commissionPct, 0) /
+    Math.max(commissionRules.length, 1);
+  const commissionCollected = Math.round((grossRideRevenue * avgCommPct) / 100);
   const driverPassRevenue = captains.filter((c) => c.driverPassActive).length * 29;
   const activePlans = passPlans.filter((p) => p.active).length;
   const pendingPayoutTotal = payouts
     .filter((p) => p.status === 'Pending')
     .reduce((sum, p) => sum + p.amount, 0);
+  const unconfiguredServices = serviceHealth.filter((s) => s.status === 'Unconfigured').length;
+  const criticalSafetyCount = safetyTickets.filter(
+    (t) => t.severity === 'SOS Critical' && t.status !== 'Resolved'
+  ).length;
 
   const cityZones = [
     { zone: 'Indiranagar & Koramangala', demandIndex: '1.35x Peak', fillPct: 86 },
@@ -36,56 +62,114 @@ export default function SuperOverviewScreen() {
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>Gross Volume</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: COLORS.amberBg }]}>
-                <Ionicons name="cash-outline" size={15} color={COLORS.amberText} />
-              </View>
-            </View>
-            <Text style={styles.kpiValue}>
-              ₹{(grossRideRevenue + driverPassRevenue).toLocaleString()}
-            </Text>
-            <Text style={styles.kpiSub}>+₹{driverPassRevenue} Driver Passes</Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>Pass Catalog</Text>
+              <Text style={styles.kpiLabel}>Customers &amp; Drivers</Text>
               <View style={[styles.kpiIconBox, { backgroundColor: COLORS.blueBg }]}>
-                <Ionicons name="ticket-outline" size={15} color={COLORS.blueDark} />
+                <Ionicons name="people-outline" size={15} color={COLORS.blueDark} />
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {activePlans} / {passPlans.length}
+              {customers.length} / {captains.length}
             </Text>
-            <Text style={styles.kpiSub}>Route &amp; Distance Passes</Text>
+            <Text style={styles.kpiSub}>{rides.length} total rides logged</Text>
           </View>
 
           <View style={styles.kpiCard}>
             <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>Pending UPI</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: COLORS.greenBg }]}>
-                <Ionicons name="trending-up-outline" size={15} color={COLORS.greenDark} />
-              </View>
-            </View>
-            <Text style={styles.kpiValue}>₹{pendingPayoutTotal.toLocaleString()}</Text>
-            <Text style={styles.kpiSub}>
-              {payouts.filter((p) => p.status === 'Pending').length} requests queued
-            </Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>Portal Admins</Text>
+              <Text style={styles.kpiLabel}>Admins &amp; Cities</Text>
               <View style={[styles.kpiIconBox, { backgroundColor: COLORS.purpleBg }]}>
                 <Ionicons name="shield-checkmark-outline" size={15} color={COLORS.purpleText} />
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {adminUsers.filter((a) => a.status === 'Active').length}
+              {adminUsers.filter((a) => a.status === 'Active').length} /{' '}
+              {cities.filter((c) => c.active).length}
             </Text>
-            <Text style={styles.kpiSub}>{auditLogs.length} audit logs</Text>
+            <Text style={styles.kpiSub}>
+              {cities.length} cities · {auditLogs.length} audit logs
+            </Text>
+          </View>
+
+          <View style={styles.kpiCard}>
+            <View style={styles.kpiTop}>
+              <Text style={styles.kpiLabel}>Platform &amp; Pass Rev</Text>
+              <View style={[styles.kpiIconBox, { backgroundColor: COLORS.amberBg }]}>
+                <Ionicons name="cash-outline" size={15} color={COLORS.amberText} />
+              </View>
+            </View>
+            <Text style={styles.kpiValue}>
+              ₹{(grossRideRevenue + passRevenue + driverPassRevenue).toLocaleString()}
+            </Text>
+            <Text style={styles.kpiSub}>
+              Pass ₹{passRevenue.toLocaleString()} · {activePlans} active plans
+            </Text>
+          </View>
+
+          <View style={styles.kpiCard}>
+            <View style={styles.kpiTop}>
+              <Text style={styles.kpiLabel}>Commission &amp; Payouts</Text>
+              <View style={[styles.kpiIconBox, { backgroundColor: COLORS.greenBg }]}>
+                <Ionicons name="trending-up-outline" size={15} color={COLORS.greenDark} />
+              </View>
+            </View>
+            <Text style={styles.kpiValue}>₹{commissionCollected.toLocaleString()}</Text>
+            <Text style={styles.kpiSub}>
+              Pending UPI ₹{pendingPayoutTotal.toLocaleString()}
+            </Text>
           </View>
         </View>
+
+        <AppCard>
+          <View style={styles.headerRow}>
+            <View style={styles.flex1}>
+              <Text style={styles.title}>System-Wide Alerts &amp; Governance Shortcuts</Text>
+              <Text style={styles.subtitle}>
+                {criticalSafetyCount} critical SOS · {unconfiguredServices} backend services awaiting env URL
+              </Text>
+            </View>
+            <StatusBadge
+              label={unconfiguredServices > 0 ? 'Degraded Links' : 'Healthy'}
+              tone={unconfiguredServices > 0 ? 'yellow' : 'green'}
+            />
+          </View>
+          <View style={styles.quickNavRow}>
+            <AppButton
+              label="Admins"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push('/super/admins' as never)}
+            />
+            <AppButton
+              label="Roles"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push('/super/roles' as never)}
+            />
+            <AppButton
+              label="Cities"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push('/super/cities' as never)}
+            />
+            <AppButton
+              label="Commission"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push('/super/commission' as never)}
+            />
+            <AppButton
+              label="Security"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push('/super/security' as never)}
+            />
+            <AppButton
+              label="Monitoring"
+              variant="primary"
+              size="sm"
+              onPress={() => router.push('/super/monitoring' as never)}
+            />
+          </View>
+        </AppCard>
 
         <AppCard>
           <View style={styles.headerRow}>
@@ -229,6 +313,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   barFill: { height: '100%', borderRadius: 999 },
+  quickNavRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   promoBanner: {
     padding: 12,
     borderRadius: 12,

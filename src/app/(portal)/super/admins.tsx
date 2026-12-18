@@ -5,10 +5,13 @@ import { SuperAdminGuard } from '../../../components/SuperAdminGuard';
 import { AppButton } from '../../../components/ui/AppButton';
 import { AppCard } from '../../../components/ui/AppCard';
 import { AppInput } from '../../../components/ui/AppInput';
+import { FilterChips } from '../../../components/ui/FilterChips';
+import { InFrameModal } from '../../../components/ui/InFrameModal';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useAdmin } from '../../../context/AdminContext';
+import { useNotifications } from '../../../context/NotificationContext';
 import { COLORS } from '../../../theme/tokens';
-import type { PortalRole } from '../../../types/admin';
+import type { AdminSubRole, AdminUserAccount, PortalRole } from '../../../types/admin';
 
 const PERMISSION_OPTIONS = [
   'Live Rides',
@@ -19,18 +22,47 @@ const PERMISSION_OPTIONS = [
   'Payout Release',
 ];
 
+const SUB_ROLE_OPTIONS: readonly AdminSubRole[] = [
+  'OPERATIONS_ADMIN',
+  'FINANCE_ADMIN',
+  'SUPPORT_AGENT',
+  'SUPER_ADMIN',
+];
+
+const MODULE_RESTRICT_OPTIONS = ['Finance', 'RBAC', 'Cities', 'Passes', 'Pricing'];
+
 export default function AdminsRbacScreen() {
-  const { adminUsers, auditLogs, createAdminUser, toggleAdminUserStatus } = useAdmin();
+  const {
+    adminUsers,
+    auditLogs,
+    createAdminUser,
+    updateAdminUser,
+    toggleAdminUserStatus,
+  } = useAdmin();
+  const { confirmAction } = useNotifications();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<PortalRole>('ADMIN');
+  const [subRole, setSubRole] = useState<AdminSubRole>('OPERATIONS_ADMIN');
   const [zone, setZone] = useState('Bengaluru South');
   const [permissions, setPermissions] = useState<string[]>(['Live Rides', 'Captain KYC']);
+  const [restrictedModules, setRestrictedModules] = useState<string[]>(['Finance', 'RBAC']);
+
+  const [editingAdmin, setEditingAdmin] = useState<AdminUserAccount | null>(null);
+  const [editZone, setEditZone] = useState('');
+  const [editSubRole, setEditSubRole] = useState<AdminSubRole>('OPERATIONS_ADMIN');
+  const [editRestricted, setEditRestricted] = useState<string[]>([]);
 
   const togglePermission = (perm: string) => {
     setPermissions((prev) =>
       prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm]
+    );
+  };
+
+  const toggleRestriction = (mod: string) => {
+    setRestrictedModules((prev) =>
+      prev.includes(mod) ? prev.filter((m) => m !== mod) : [...prev, mod]
     );
   };
 
@@ -39,12 +71,21 @@ export default function AdminsRbacScreen() {
     createAdminUser({
       name: name.trim(),
       email: email.trim(),
-      role,
+      role: subRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : role,
+      subRole,
       zone: zone.trim() || 'Pan-India',
       permissions,
+      restrictedModules,
     });
     setName('');
     setEmail('');
+  };
+
+  const openEditAdmin = (admin: AdminUserAccount) => {
+    setEditingAdmin(admin);
+    setEditZone(admin.zone);
+    setEditSubRole(admin.subRole ?? (admin.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'OPERATIONS_ADMIN'));
+    setEditRestricted(admin.restrictedModules ?? []);
   };
 
   return (
@@ -82,25 +123,45 @@ export default function AdminsRbacScreen() {
 
                 <View style={styles.badgeWrap}>
                   <StatusBadge
-                    label={admin.role === 'SUPER_ADMIN' ? 'Super Admin' : 'City Admin'}
+                    label={admin.subRole ?? (admin.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'OPERATIONS_ADMIN')}
                     tone={admin.role === 'SUPER_ADMIN' ? 'yellow' : 'blue'}
                   />
                   {admin.permissions.map((perm) => (
                     <StatusBadge key={perm} label={perm} tone="gray" />
                   ))}
+                  {(admin.restrictedModules ?? []).map((mod) => (
+                    <StatusBadge key={`res-${mod}`} label={`No ${mod}`} tone="red" />
+                  ))}
                 </View>
 
                 <View style={styles.actionsRow}>
                   <AppButton
-                    label={admin.status === 'Active' ? 'Suspend' : 'Restore'}
-                    variant={admin.status === 'Active' ? 'outline' : 'success'}
+                    label="Edit Access"
+                    variant="outline"
                     size="sm"
-                    onPress={() => toggleAdminUserStatus(admin.id)}
+                    onPress={() => openEditAdmin(admin)}
+                  />
+                  <AppButton
+                    label={admin.status === 'Active' ? 'Deactivate' : 'Activate'}
+                    variant={admin.status === 'Active' ? 'danger' : 'success'}
+                    size="sm"
+                    onPress={() =>
+                      confirmAction({
+                        title: `${admin.status === 'Active' ? 'Deactivate' : 'Activate'} ${admin.name}?`,
+                        message:
+                          admin.status === 'Active'
+                            ? `Suspending ${admin.email} immediately revokes portal access.`
+                            : `Reactivate ${admin.email} for ${admin.zone}?`,
+                        confirmLabel: admin.status === 'Active' ? 'Deactivate' : 'Activate',
+                        tone: admin.status === 'Active' ? 'danger' : 'primary',
+                        onConfirm: () => toggleAdminUserStatus(admin.id),
+                      })
+                    }
                     icon={
                       <Ionicons
                         name="ban-outline"
                         size={13}
-                        color={admin.status === 'Active' ? COLORS.inkDark : COLORS.greenDark}
+                        color={admin.status === 'Active' ? COLORS.red : COLORS.greenDark}
                       />
                     }
                   />
@@ -156,6 +217,38 @@ export default function AdminsRbacScreen() {
                   Super Admin
                 </Text>
               </Pressable>
+            </View>
+
+            <View style={styles.permSection}>
+              <Text style={styles.permLabel}>SUB-ROLE CLASSIFICATION</Text>
+              <FilterChips
+                options={SUB_ROLE_OPTIONS}
+                selected={subRole}
+                onSelect={(r) => {
+                  setSubRole(r);
+                  setRole(r === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN');
+                }}
+              />
+            </View>
+
+            <View style={styles.permSection}>
+              <Text style={styles.permLabel}>RESTRICTED MODULES</Text>
+              <View style={styles.badgeWrap}>
+                {MODULE_RESTRICT_OPTIONS.map((mod) => {
+                  const active = restrictedModules.includes(mod);
+                  return (
+                    <Pressable
+                      key={mod}
+                      onPress={() => toggleRestriction(mod)}
+                      style={[styles.permChip, active ? styles.permChipActive : null]}
+                    >
+                      <Text style={[styles.permText, active ? styles.permTextActive : null]}>
+                        Restrict {mod}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
             <AppInput label="City / Zone" value={zone} onChangeText={setZone} autoCapitalize="words" />
@@ -216,6 +309,71 @@ export default function AdminsRbacScreen() {
           </View>
         </AppCard>
       </ScrollView>
+
+      <InFrameModal
+        visible={Boolean(editingAdmin)}
+        onClose={() => setEditingAdmin(null)}
+        variant="center"
+        testID="edit-admin-modal"
+      >
+        {editingAdmin ? (
+          <>
+            <View style={styles.headerRow}>
+              <View style={styles.flex1}>
+                <Text style={styles.title}>Edit {editingAdmin.name}</Text>
+                <Text style={styles.subtitle}>{editingAdmin.email}</Text>
+              </View>
+              <AppButton
+                label="Close"
+                variant="outline"
+                size="sm"
+                onPress={() => setEditingAdmin(null)}
+              />
+            </View>
+            <AppInput label="Assigned City / Zone" value={editZone} onChangeText={setEditZone} />
+            <Text style={styles.permLabel}>ASSIGN ROLE</Text>
+            <FilterChips
+              options={SUB_ROLE_OPTIONS}
+              selected={editSubRole}
+              onSelect={setEditSubRole}
+            />
+            <Text style={styles.permLabel}>RESTRICTED MODULES</Text>
+            <View style={styles.badgeWrap}>
+              {MODULE_RESTRICT_OPTIONS.map((mod) => {
+                const active = editRestricted.includes(mod);
+                return (
+                  <Pressable
+                    key={mod}
+                    onPress={() =>
+                      setEditRestricted((prev) =>
+                        prev.includes(mod) ? prev.filter((m) => m !== mod) : [...prev, mod]
+                      )
+                    }
+                    style={[styles.permChip, active ? styles.permChipActive : null]}
+                  >
+                    <Text style={[styles.permText, active ? styles.permTextActive : null]}>
+                      Restrict {mod}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppButton
+              label="Save Admin Permissions"
+              variant="primary"
+              onPress={() => {
+                updateAdminUser(editingAdmin.id, {
+                  zone: editZone,
+                  subRole: editSubRole,
+                  role: editSubRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN',
+                  restrictedModules: editRestricted,
+                });
+                setEditingAdmin(null);
+              }}
+            />
+          </>
+        ) : null}
+      </InFrameModal>
     </SuperAdminGuard>
   );
 }

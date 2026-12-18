@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { useAdmin } from '../../context/AdminContext';
+import { dashboardApiService } from '../../services/dashboardApiService';
 import { COLORS } from '../../theme/tokens';
 import type { IoniconName } from '../../utils/notificationMeta';
 
@@ -16,6 +17,9 @@ export default function OperationsDashboardScreen() {
     safetyTickets,
     transactions,
     payouts,
+    routePasses,
+    distancePasses,
+    substituteEvents,
     auditLogs,
     updateCaptainKyc,
   } = useAdmin();
@@ -29,6 +33,9 @@ export default function OperationsDashboardScreen() {
   const onlineCaptains = captains.filter((c) => c.onlineStatus !== 'Offline');
   const pendingKyc = captains.filter((c) => c.kycStatus === 'Pending');
   const openTickets = safetyTickets.filter((t) => t.status !== 'Resolved');
+  const totalPassSalesCount = routePasses.length + distancePasses.length;
+  const passRidesCount = rides.filter((r) => r.passApplied).length;
+  const normalRidesCount = Math.max(rides.length - passRidesCount, 0);
 
   const grossRideRevenue = rides
     .filter((r) => r.status !== 'Cancelled')
@@ -81,6 +88,14 @@ export default function OperationsDashboardScreen() {
       color: COLORS.purpleText,
     },
     {
+      label: 'Pass Sales',
+      value: totalPassSalesCount,
+      sub: `${routePasses.length} Route · ${distancePasses.length} Distance`,
+      icon: 'ticket-outline',
+      bg: COLORS.amberBg,
+      color: COLORS.amberText,
+    },
+    {
       label: 'Revenue Total',
       value: `₹${(grossRideRevenue + completedPaymentsTotal).toLocaleString()}`,
       sub: `Pending payouts ₹${pendingPayoutTotal.toLocaleString()}`,
@@ -97,6 +112,17 @@ export default function OperationsDashboardScreen() {
       color: COLORS.redDark,
     },
   ];
+
+  const weeklyTrend = [
+    { day: 'Mon', amount: 1420 },
+    { day: 'Tue', amount: 1680 },
+    { day: 'Wed', amount: 1590 },
+    { day: 'Thu', amount: 1840 },
+    { day: 'Fri', amount: 2150 },
+    { day: 'Sat', amount: 2390 },
+    { day: 'Today', amount: grossRideRevenue + completedPaymentsTotal },
+  ];
+  const maxTrendAmt = Math.max(...weeklyTrend.map((d) => d.amount), 1);
 
   const statusBreakdown = [
     { label: 'Active (Searching / Assigned / On Trip)', count: activeRides.length, color: COLORS.blue },
@@ -179,6 +205,38 @@ export default function OperationsDashboardScreen() {
 
         <View style={styles.divider} />
 
+        <Text style={styles.sectionMiniTitle}>Pass vs Normal Rides ({passRidesCount} Pass · {normalRidesCount} Normal)</Text>
+        <View style={styles.barTrack}>
+          <View
+            style={[
+              styles.barFill,
+              {
+                width: `${Math.round((passRidesCount / maxRideCount) * 100)}%`,
+                backgroundColor: COLORS.brandYellow,
+              },
+            ]}
+          />
+        </View>
+
+        <Text style={styles.sectionMiniTitle}>7-Day Revenue Volume</Text>
+        <View style={styles.trendRow}>
+          {weeklyTrend.map((d) => (
+            <View key={d.day} style={styles.trendCol}>
+              <View style={styles.trendTrack}>
+                <View
+                  style={[
+                    styles.trendFill,
+                    { height: `${Math.max(12, Math.round((d.amount / maxTrendAmt) * 100))}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.trendLabel}>{d.day}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.divider} />
+
         <Text style={styles.sectionMiniTitle}>Fare Volume by Payment Mode</Text>
         <View style={styles.barList}>
           {paymentModes.map((pm) => (
@@ -199,6 +257,49 @@ export default function OperationsDashboardScreen() {
               </View>
             </View>
           ))}
+        </View>
+      </AppCard>
+
+      <AppCard>
+        <View style={styles.cardHeader}>
+          <View style={styles.flex1}>
+            <Text style={styles.cardTitle}>Live City Dispatch &amp; Operational Alerts</Text>
+            <Text style={styles.cardSub}>
+              {dashboardApiService.isRealtimeConfigured
+                ? 'Live GPS markers synced via WebSocket'
+                : 'Map coordinates require live GPS telemetry WS (/ws/admin/telemetry); showing active zone snapshot'}
+            </Text>
+          </View>
+          <AppButton
+            label="Passes"
+            variant="primary"
+            size="sm"
+            onPress={() => router.push('/passes' as Href)}
+          />
+        </View>
+
+        <View style={styles.mapMockBox}>
+          <View style={styles.mapBadgeRow}>
+            <StatusBadge
+              label={`${onlineCaptains.length} Online Drivers`}
+              tone="green"
+            />
+            <StatusBadge
+              label={`${activeRides.length} Active Trips`}
+              tone="blue"
+            />
+            <StatusBadge
+              label={`${substituteEvents.filter((e) => e.accepted === 'Pending').length} Sub Pending`}
+              tone="yellow"
+            />
+          </View>
+          <Text style={styles.itemMeta}>
+            • Active Pass Corridor: R-01 (Gachibowli ↔ Hitech City) · 2 scheduled slots
+          </Text>
+          <Text style={styles.itemMeta}>
+            • Expiring Passes: {routePasses.filter((p) => p.status === 'Expired').length} expired ·{' '}
+            {pendingKyc.length} drivers awaiting KYC review
+          </Text>
         </View>
       </AppCard>
 
@@ -445,6 +546,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.textWarm,
+  },
+  trendRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 6,
+    height: 76,
+    paddingTop: 6,
+  },
+  trendCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    height: '100%',
+  },
+  trendTrack: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 26,
+    backgroundColor: COLORS.surfaceGray,
+    borderRadius: 6,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  trendFill: {
+    width: '100%',
+    backgroundColor: COLORS.inkDark,
+    borderRadius: 6,
+  },
+  trendLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: COLORS.textSubtle,
+  },
+  mapMockBox: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  mapBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   list: {
     gap: 9,

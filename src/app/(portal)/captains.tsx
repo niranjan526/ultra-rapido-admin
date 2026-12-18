@@ -246,8 +246,14 @@ export default function CaptainsKycScreen() {
 
                   <View style={styles.kvRow}>
                     <StatusBadge
-                      label={cap.driverPassActive ? '₹29 Zero-Comm Active' : 'No ₹29 Pass'}
-                      tone={cap.driverPassActive ? 'blue' : 'gray'}
+                      label={
+                        cap.fixedPassRoute
+                          ? `Fixed Pass ${cap.fixedPassRoute}`
+                          : cap.driverPassActive
+                          ? '₹29 Zero-Comm Active'
+                          : 'No ₹29 Pass'
+                      }
+                      tone={cap.fixedPassRoute || cap.driverPassActive ? 'blue' : 'gray'}
                     />
                     <Text style={styles.itemSub}>
                       Today ₹{cap.todayEarnings} · Wallet ₹{cap.walletBalance}
