@@ -7,7 +7,7 @@ import { COLORS, MOBILE_FRAME } from '../theme/tokens';
 export function MobileFrame({ children }: { children: React.ReactNode }) {
   const { width, height } = useWindowDimensions();
   const segments = useSegments();
-  const isAuthRoute = segments[0] === '(auth)';
+  const isAuthRoute = (segments[0] as string | undefined) === '(auth)';
   const isDesktopWeb = Platform.OS === 'web' && width >= 460;
 
   if (isDesktopWeb) {

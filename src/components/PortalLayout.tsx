@@ -443,7 +443,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
           onPress={() => {
             setSignOutSheetOpen(false);
             logout();
-            router.replace('/login' as never);
+            router.replace('/' as never);
           }}
           icon={<Ionicons name="log-out-outline" size={16} color={COLORS.red} />}
         />

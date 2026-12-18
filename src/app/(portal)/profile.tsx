@@ -114,7 +114,7 @@ export default function ProfileScreen() {
           onPress={() => {
             setConfirmSignOut(false);
             logout();
-            router.replace('/login' as never);
+            router.replace('/' as never);
           }}
         />
         <AppButton

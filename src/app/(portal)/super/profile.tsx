@@ -427,7 +427,7 @@ export default function SuperAdminProfileScreen() {
             onPress={() => {
               setConfirmSignOut(false);
               void logout();
-              router.replace('/login' as never);
+              router.replace('/' as never);
             }}
           />
           <AppButton
