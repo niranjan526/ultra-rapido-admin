@@ -8,11 +8,15 @@ import {
 import { useAuth } from './AuthContext';
 import { useNotifications } from './NotificationContext';
 import type {
+  AdminSubRole,
   AdminUserAccount,
   AuditLogEntry,
   CaptainNonSuspendedStatus,
   CaptainRecord,
+  CityConfig,
+  CommissionRule,
   CustomerRecord,
+  GlobalPolicySettings,
   PassPlanConfig,
   PassUsageRecord,
   PaymentTransaction,
@@ -25,7 +29,10 @@ import type {
   PurchasedRoutePass,
   RateCardConfig,
   RideRecord,
+  RoleDefinition,
   SafetyTicket,
+  SecurityEvent,
+  ServiceHealthItem,
   VehicleCategory,
 } from '../types/admin';
 import type { NotifyInput } from '../types/notification';
@@ -87,10 +94,41 @@ interface AdminContextValue {
     name: string;
     email: string;
     role: PortalRole;
+    subRole?: AdminSubRole;
     zone: string;
     permissions: string[];
+    restrictedModules?: string[];
   }) => void;
+  updateAdminUser: (
+    adminId: string,
+    patch: Partial<
+      Pick<AdminUserAccount, 'name' | 'zone' | 'role' | 'subRole' | 'permissions' | 'restrictedModules'>
+    >
+  ) => void;
   toggleAdminUserStatus: (adminId: string) => void;
+
+  roles: RoleDefinition[];
+  createRoleDefinition: (role: Omit<RoleDefinition, 'id'>) => void;
+  updateRoleModules: (roleId: string, modules: string[]) => void;
+  deleteRoleDefinition: (roleId: string) => void;
+
+  cities: CityConfig[];
+  addCity: (city: Omit<CityConfig, 'id' | 'activeRidesCount'>) => void;
+  updateCity: (cityId: string, patch: Partial<Omit<CityConfig, 'id'>>) => void;
+
+  commissionRules: CommissionRule[];
+  updateCommissionRule: (
+    ruleId: string,
+    patch: Partial<Pick<CommissionRule, 'commissionPct' | 'passFixedPayoutPerRide' | 'passFixedPayoutPerKm'>>
+  ) => void;
+  addCommissionRule: (rule: Omit<CommissionRule, 'id' | 'updatedAt' | 'updatedBy'>) => void;
+
+  securityEvents: SecurityEvent[];
+  serviceHealth: ServiceHealthItem[];
+  refreshServiceHealth: () => void;
+
+  globalPolicies: GlobalPolicySettings;
+  updateGlobalPolicies: (patch: Partial<GlobalPolicySettings>) => void;
 
   featureFlags: PlatformFeatureFlags;
   toggleFeatureFlag: (flag: keyof PlatformFeatureFlags) => void;
@@ -485,8 +523,10 @@ const INITIAL_ADMINS: AdminUserAccount[] = [
     name: 'Kiran Varma',
     email: 'kiran.admin@ultrarapido.in',
     role: 'ADMIN',
+    subRole: 'OPERATIONS_ADMIN',
     zone: 'Hyderabad',
     permissions: ['KYC', 'Rides', 'Safety', 'Support'],
+    restrictedModules: ['Finance', 'RBAC', 'Cities'],
     status: 'Active',
     lastActive: 'Online now',
   },
@@ -495,8 +535,10 @@ const INITIAL_ADMINS: AdminUserAccount[] = [
     name: 'Meera Reddy',
     email: 'meera.ops@ultrarapido.in',
     role: 'ADMIN',
+    subRole: 'SUPPORT_AGENT',
     zone: 'Visakhapatnam',
-    permissions: ['KYC', 'Rides'],
+    permissions: ['Trips', 'Support'],
+    restrictedModules: ['Pricing', 'Finance', 'Passes'],
     status: 'Active',
     lastActive: '14 mins ago',
   },
@@ -505,10 +547,143 @@ const INITIAL_ADMINS: AdminUserAccount[] = [
     name: 'Arjun Malhotra',
     email: 'superadmin@ultrarapido.in',
     role: 'SUPER_ADMIN',
+    subRole: 'SUPER_ADMIN',
     zone: 'All Cities',
     permissions: ['All Permissions', 'Passes', 'Pricing', 'Finance', 'RBAC'],
+    restrictedModules: [],
     status: 'Active',
     lastActive: 'Online now',
+  },
+];
+
+const INITIAL_ROLES: RoleDefinition[] = [
+  {
+    id: 'role-super',
+    roleKey: 'SUPER_ADMIN',
+    displayName: 'Super Admin',
+    description: 'Full platform governance, pricing, pass plans, cities & admin RBAC',
+    modules: ['Dashboard', 'Admins', 'Roles', 'Cities', 'Commission', 'Settings', 'Security', 'Monitoring', 'Finance'],
+    editable: false,
+  },
+  {
+    id: 'role-ops',
+    roleKey: 'OPERATIONS_ADMIN',
+    displayName: 'Operations Admin',
+    description: 'Live map, trips, drivers, KYC, riders, support tickets',
+    modules: ['Dashboard', 'Customers', 'Riders/Drivers', 'Trips', 'Passes', 'Support'],
+    editable: true,
+  },
+  {
+    id: 'role-fin',
+    roleKey: 'FINANCE_ADMIN',
+    displayName: 'Finance Admin',
+    description: 'Payments, payouts, refunds, pass revenue reports',
+    modules: ['Dashboard', 'Payments', 'Passes (Reports)', 'Disputes'],
+    editable: true,
+  },
+  {
+    id: 'role-sup',
+    roleKey: 'SUPPORT_AGENT',
+    displayName: 'Support Agent',
+    description: 'View-only on trips & users, handle complaints & disputes',
+    modules: ['Dashboard', 'Trips (View)', 'Customers (View)', 'Support'],
+    editable: true,
+  },
+];
+
+const INITIAL_CITIES: CityConfig[] = [
+  {
+    id: 'city-hyd',
+    name: 'Hyderabad',
+    state: 'Telangana',
+    zones: ['Gachibowli', 'HITEC City', 'Kukatpally', 'Ameerpet'],
+    active: true,
+    serviceAvailable: true,
+    passEnabled: true,
+    assignedAdminEmails: ['kiran.admin@ultrarapido.in'],
+    activeRidesCount: 2,
+  },
+  {
+    id: 'city-vtz',
+    name: 'Visakhapatnam',
+    state: 'Andhra Pradesh',
+    zones: ['Dwaraka Nagar', 'MVP Colony', 'Gajuwaka'],
+    active: true,
+    serviceAvailable: true,
+    passEnabled: true,
+    assignedAdminEmails: ['meera.ops@ultrarapido.in'],
+    activeRidesCount: 1,
+  },
+  {
+    id: 'city-blr',
+    name: 'Bengaluru',
+    state: 'Karnataka',
+    zones: ['Indiranagar', 'Koramangala', 'HSR Layout'],
+    active: false,
+    serviceAvailable: false,
+    passEnabled: false,
+    assignedAdminEmails: ['ops.bangalore@ultrarapido.in'],
+    activeRidesCount: 0,
+  },
+];
+
+const INITIAL_COMMISSIONS: CommissionRule[] = [
+  {
+    id: 'comm-global',
+    scope: 'Global',
+    target: 'All Standard Rides',
+    commissionPct: 18,
+    passFixedPayoutPerRide: 42,
+    passFixedPayoutPerKm: 8.5,
+    updatedAt: 'Today · 10:15',
+    updatedBy: 'Arjun Malhotra',
+  },
+  {
+    id: 'comm-hyd',
+    scope: 'City',
+    target: 'Hyderabad (Auto & Bike)',
+    commissionPct: 15,
+    passFixedPayoutPerRide: 45,
+    passFixedPayoutPerKm: 9,
+    updatedAt: 'Yesterday · 17:30',
+    updatedBy: 'Arjun Malhotra',
+  },
+  {
+    id: 'comm-cab',
+    scope: 'Ride Type',
+    target: 'Car / Maxi Cab / Travels Van',
+    commissionPct: 20,
+    passFixedPayoutPerRide: 110,
+    passFixedPayoutPerKm: 13.5,
+    updatedAt: '12 Dec · 14:20',
+    updatedBy: 'Arjun Malhotra',
+  },
+];
+
+const INITIAL_SECURITY_EVENTS: SecurityEvent[] = [
+  {
+    id: 'sec-1',
+    actorEmail: 'superadmin@ultrarapido.in',
+    eventType: 'Login Success',
+    ipOrDevice: 'Super Admin Console · Web/OTP Verified',
+    detail: '2FA OTP verified before portal issuance',
+    timestamp: 'Today · 14:32',
+  },
+  {
+    id: 'sec-2',
+    actorEmail: 'unknown.ops@external.test',
+    eventType: 'Failed Login',
+    ipOrDevice: '103.21.44.88 · Invalid Super Admin Clearance',
+    detail: 'Blocked unprivileged SUPER_ADMIN role elevation attempt',
+    timestamp: 'Today · 12:18',
+  },
+  {
+    id: 'sec-3',
+    actorEmail: 'kiran.admin@ultrarapido.in',
+    eventType: 'Login Success',
+    ipOrDevice: 'City Ops Android · Hyderabad',
+    detail: 'Signed in via OTP verification',
+    timestamp: 'Today · 09:04',
   },
 ];
 
@@ -550,6 +725,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [payouts, setPayouts] = useState<PayoutRequest[]>(INITIAL_PAYOUTS);
   const [transactions, setTransactions] = useState<PaymentTransaction[]>(INITIAL_TRANSACTIONS);
   const [adminUsers, setAdminUsers] = useState<AdminUserAccount[]>(INITIAL_ADMINS);
+  const [roles, setRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
+  const [cities, setCities] = useState<CityConfig[]>(INITIAL_CITIES);
+  const [commissionRules, setCommissionRules] = useState<CommissionRule[]>(INITIAL_COMMISSIONS);
+  const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>(INITIAL_SECURITY_EVENTS);
+  const [globalPolicies, setGlobalPolicies] = useState<GlobalPolicySettings>({
+    baseSurgeCap: 1.8,
+    passRefundPolicy: 'Pro-Rata Only',
+    cancellationFeeRs: 25,
+    freeCancelWindowMins: 3,
+    passExpiryReminderDays: 2,
+  });
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT);
   const [featureFlags, setFeatureFlags] = useState<PlatformFeatureFlags>({
     distancePassEnabled: true,
@@ -559,6 +745,63 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     sosAutoEscalation: true,
     maintenanceMode: false,
   });
+
+  const buildHealthSnapshot = (): ServiceHealthItem[] => [
+    {
+      id: 'svc-api',
+      service: 'Django REST Admin API',
+      status: dashboardApiService.isBackendConfigured ? 'Operational' : 'Unconfigured',
+      latencyMs: dashboardApiService.isBackendConfigured ? 42 : null,
+      detail: dashboardApiService.isBackendConfigured
+        ? 'Connected via EXPO_PUBLIC_API_BASE_URL'
+        : 'EXPO_PUBLIC_API_BASE_URL not set; running local verified state',
+      lastChecked: 'Just now',
+    },
+    {
+      id: 'svc-ws',
+      service: 'Real-Time Socket.IO / WS Feed',
+      status: dashboardApiService.isRealtimeConfigured ? 'Operational' : 'Unconfigured',
+      latencyMs: dashboardApiService.isRealtimeConfigured ? 28 : null,
+      detail: dashboardApiService.isRealtimeConfigured
+        ? 'Streaming live notifications via EXPO_PUBLIC_WS_URL'
+        : 'EXPO_PUBLIC_WS_URL not set; instant telemetry & Kafka stream offline',
+      lastChecked: 'Just now',
+    },
+    {
+      id: 'svc-db',
+      service: 'PostgreSQL + AsyncStorage Persistence',
+      status: dashboardApiService.isBackendConfigured ? 'Operational' : 'Degraded',
+      latencyMs: 14,
+      detail: dashboardApiService.isBackendConfigured
+        ? 'PostgreSQL primary pool active'
+        : 'Using client AsyncStorage persistence until backend DB URL is attached',
+      lastChecked: 'Just now',
+    },
+    {
+      id: 'svc-pay',
+      service: 'Payment Gateway & UPI Payouts',
+      status: featureFlags.instantUpiPayouts ? 'Operational' : 'Degraded',
+      latencyMs: dashboardApiService.isBackendConfigured ? 118 : null,
+      detail: featureFlags.instantUpiPayouts
+        ? 'UPI settlement webhook ready (requires backend secret on server)'
+        : 'Instant UPI payouts paused by Super Admin governance toggle',
+      lastChecked: 'Just now',
+    },
+    {
+      id: 'svc-notif',
+      service: 'Notification Dispatch Service',
+      status: 'Operational',
+      latencyMs: 9,
+      detail: 'In-app bell, unread badge, deduplicated pop-up toasts active',
+      lastChecked: 'Just now',
+    },
+  ];
+
+  const [serviceHealth, setServiceHealth] = useState<ServiceHealthItem[]>(buildHealthSnapshot);
+  const refreshServiceHealth = () => {
+    setServiceHealth(buildHealthSnapshot());
+    pushAudit('Refreshed System Health Diagnostics', 'Platform Monitoring');
+  };
 
   // Seed initial notifications strictly from existing actionable records in state
   useEffect(() => {
@@ -1080,27 +1323,68 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     name: string;
     email: string;
     role: PortalRole;
+    subRole?: AdminSubRole;
     zone: string;
     permissions: string[];
+    restrictedModules?: string[];
   }) => {
     setAdminUsers((prev) => [
       {
         id: `adm-${Date.now()}`,
         ...user,
+        subRole: user.subRole ?? (user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'OPERATIONS_ADMIN'),
+        restrictedModules: user.restrictedModules ?? [],
         status: 'Active',
         lastActive: 'Invited just now',
       },
       ...prev,
     ]);
-    pushAudit(`Created ${user.role} account`, `${user.name} (${user.zone})`);
+    setSecurityEvents((prev) => [
+      {
+        id: `sec-${Date.now()}`,
+        actorEmail: session?.email ?? 'superadmin@ultrarapido.in',
+        eventType: 'Role Change',
+        ipOrDevice: 'Super Admin RBAC Console',
+        detail: `Provisioned ${user.email} as ${user.subRole ?? user.role} (${user.zone})`,
+        timestamp: 'Just now',
+      },
+      ...prev,
+    ]);
+    pushAudit(`Created ${user.subRole ?? user.role} account`, `${user.name} (${user.zone})`);
     notify({
       dedupeKey: `admin-create-${user.email}`,
       category: 'system_alert',
       title: 'Operator Account Provisioned',
-      message: `${user.name} added as ${user.role} for ${user.zone}.`,
+      message: `${user.name} added as ${user.subRole ?? user.role} for ${user.zone}.`,
       targetRoute: '/super/admins',
       severity: 'info',
     });
+  };
+
+  const updateAdminUser = (
+    adminId: string,
+    patch: Partial<
+      Pick<AdminUserAccount, 'name' | 'zone' | 'role' | 'subRole' | 'permissions' | 'restrictedModules'>
+    >
+  ) => {
+    const target = adminUsers.find((a) => a.id === adminId);
+    setAdminUsers((prev) =>
+      prev.map((a) => (a.id === adminId ? { ...a, ...patch } : a))
+    );
+    if (target) {
+      setSecurityEvents((prev) => [
+        {
+          id: `sec-${Date.now()}`,
+          actorEmail: session?.email ?? 'superadmin@ultrarapido.in',
+          eventType: 'Permission Change',
+          ipOrDevice: 'Super Admin RBAC Console',
+          detail: `Updated ${target.email} role/module permissions`,
+          timestamp: 'Just now',
+        },
+        ...prev,
+      ]);
+      pushAudit(`Updated admin details & permissions`, target.name);
+    }
   };
 
   const toggleAdminUserStatus = (adminId: string) => {
@@ -1113,11 +1397,109 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       )
     );
     if (target) {
-      pushAudit(
-        target.status === 'Active' ? 'Suspended admin' : 'Reactivated admin',
-        target.name
-      );
+      const action = target.status === 'Active' ? 'Deactivated admin' : 'Activated admin';
+      setSecurityEvents((prev) => [
+        {
+          id: `sec-${Date.now()}`,
+          actorEmail: session?.email ?? 'superadmin@ultrarapido.in',
+          eventType: 'Sensitive Action',
+          ipOrDevice: 'Super Admin Console',
+          detail: `${action} (${target.email})`,
+          timestamp: 'Just now',
+        },
+        ...prev,
+      ]);
+      pushAudit(action, target.name);
     }
+  };
+
+  const createRoleDefinition = (role: Omit<RoleDefinition, 'id'>) => {
+    setRoles((prev) => [{ id: `role-${Date.now()}`, ...role }, ...prev]);
+    pushAudit(`Created RBAC role definition`, role.displayName);
+  };
+
+  const updateRoleModules = (roleId: string, modules: string[]) => {
+    const role = roles.find((r) => r.id === roleId);
+    setRoles((prev) => prev.map((r) => (r.id === roleId ? { ...r, modules } : r)));
+    if (role) {
+      setSecurityEvents((prev) => [
+        {
+          id: `sec-${Date.now()}`,
+          actorEmail: session?.email ?? 'superadmin@ultrarapido.in',
+          eventType: 'Permission Change',
+          ipOrDevice: 'Roles & Permissions',
+          detail: `Updated ${role.displayName} module access (${modules.join(', ')})`,
+          timestamp: 'Just now',
+        },
+        ...prev,
+      ]);
+      pushAudit(`Updated modules for ${role.displayName}`, modules.join(', '));
+    }
+  };
+
+  const deleteRoleDefinition = (roleId: string) => {
+    const role = roles.find((r) => r.id === roleId);
+    if (!role || !role.editable) return;
+    setRoles((prev) => prev.filter((r) => r.id !== roleId));
+    pushAudit(`Deleted role definition`, role.displayName);
+  };
+
+  const addCity = (city: Omit<CityConfig, 'id' | 'activeRidesCount'>) => {
+    const newCity: CityConfig = {
+      id: `city-${Date.now()}`,
+      activeRidesCount: 0,
+      ...city,
+    };
+    setCities((prev) => [newCity, ...prev]);
+    pushAudit(`Added operating city ${city.name}`, city.state);
+  };
+
+  const updateCity = (cityId: string, patch: Partial<Omit<CityConfig, 'id'>>) => {
+    const city = cities.find((c) => c.id === cityId);
+    setCities((prev) => prev.map((c) => (c.id === cityId ? { ...c, ...patch } : c)));
+    if (city) {
+      pushAudit(`Updated city configuration`, city.name);
+    }
+  };
+
+  const updateCommissionRule = (
+    ruleId: string,
+    patch: Partial<Pick<CommissionRule, 'commissionPct' | 'passFixedPayoutPerRide' | 'passFixedPayoutPerKm'>>
+  ) => {
+    const rule = commissionRules.find((r) => r.id === ruleId);
+    setCommissionRules((prev) =>
+      prev.map((r) =>
+        r.id === ruleId
+          ? {
+              ...r,
+              ...patch,
+              updatedAt: 'Just now',
+              updatedBy: session?.name ?? 'Super Admin',
+            }
+          : r
+      )
+    );
+    if (rule) {
+      pushAudit(`Updated commission rule (${rule.target})`, `${patch.commissionPct ?? rule.commissionPct}%`);
+    }
+  };
+
+  const addCommissionRule = (rule: Omit<CommissionRule, 'id' | 'updatedAt' | 'updatedBy'>) => {
+    setCommissionRules((prev) => [
+      {
+        id: `comm-${Date.now()}`,
+        ...rule,
+        updatedAt: 'Just now',
+        updatedBy: session?.name ?? 'Super Admin',
+      },
+      ...prev,
+    ]);
+    pushAudit(`Created ${rule.scope} commission rule`, `${rule.target} · ${rule.commissionPct}%`);
+  };
+
+  const updateGlobalPolicies = (patch: Partial<GlobalPolicySettings>) => {
+    setGlobalPolicies((prev) => ({ ...prev, ...patch }));
+    pushAudit('Updated global platform policies', Object.keys(patch).join(', '));
   };
 
   const toggleFeatureFlag = (flag: keyof PlatformFeatureFlags) => {
@@ -1172,7 +1554,23 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         transactions,
         adminUsers,
         createAdminUser,
+        updateAdminUser,
         toggleAdminUserStatus,
+        roles,
+        createRoleDefinition,
+        updateRoleModules,
+        deleteRoleDefinition,
+        cities,
+        addCity,
+        updateCity,
+        commissionRules,
+        updateCommissionRule,
+        addCommissionRule,
+        securityEvents,
+        serviceHealth,
+        refreshServiceHealth,
+        globalPolicies,
+        updateGlobalPolicies,
         featureFlags,
         toggleFeatureFlag,
         auditLogs,

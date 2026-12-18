@@ -21,7 +21,16 @@ const TXN_FILTERS: readonly ('All' | PaymentTransaction['status'])[] = [
 ];
 
 export default function FinancePayoutsScreen() {
-  const { payouts, captains, rides, transactions, updatePayoutStatus } = useAdmin();
+  const {
+    payouts,
+    captains,
+    rides,
+    routePasses,
+    distancePasses,
+    commissionRules,
+    transactions,
+    updatePayoutStatus,
+  } = useAdmin();
   const { confirmAction } = useNotifications();
   const [txnFilter, setTxnFilter] = useState<'All' | PaymentTransaction['status']>('All');
   const [selectedTxn, setSelectedTxn] = useState<PaymentTransaction | null>(null);
@@ -36,6 +45,13 @@ export default function FinancePayoutsScreen() {
   const completedFareVolume = rides
     .filter((r) => r.status === 'Completed')
     .reduce((sum, r) => sum + r.fare, 0);
+  const passSalesRevenue =
+    routePasses.reduce((sum, p) => sum + p.price, 0) +
+    distancePasses.reduce((sum, p) => sum + p.price, 0);
+  const avgComm =
+    commissionRules.reduce((s, r) => s + r.commissionPct, 0) /
+    Math.max(commissionRules.length, 1);
+  const commissionCollected = Math.round((completedFareVolume * avgComm) / 100);
   const refundTotal = transactions
     .filter((t) => t.kind === 'Refund' || t.status === 'Refunded')
     .reduce((sum, t) => sum + t.amount, 0);
@@ -97,23 +113,27 @@ export default function FinancePayoutsScreen() {
 
             <View style={styles.kpiCard}>
               <View style={styles.kpiTop}>
-                <Text style={styles.kpiLabel}>₹29 Driver Pass</Text>
+                <Text style={styles.kpiLabel}>Pass &amp; Driver Rev</Text>
                 <View style={[styles.kpiIconBox, { backgroundColor: COLORS.blueBg }]}>
                   <Ionicons name="ticket-outline" size={15} color={COLORS.blueDark} />
                 </View>
               </View>
-              <Text style={styles.kpiValue}>₹{(driverPassCount * 29).toLocaleString()}</Text>
-              <Text style={styles.kpiSub}>{driverPassCount} active captains</Text>
+              <Text style={styles.kpiValue}>
+                ₹{(passSalesRevenue + driverPassCount * 29).toLocaleString()}
+              </Text>
+              <Text style={styles.kpiSub}>
+                Pass ₹{passSalesRevenue.toLocaleString()} · {driverPassCount} Driver Passes
+              </Text>
             </View>
 
             <View style={styles.kpiCard}>
               <View style={styles.kpiTop}>
-                <Text style={styles.kpiLabel}>Collections</Text>
+                <Text style={styles.kpiLabel}>Commission &amp; Refunds</Text>
                 <View style={[styles.kpiIconBox, { backgroundColor: COLORS.purpleBg }]}>
                   <Ionicons name="receipt-outline" size={15} color={COLORS.purpleText} />
                 </View>
               </View>
-              <Text style={styles.kpiValue}>₹{completedFareVolume.toLocaleString()}</Text>
+              <Text style={styles.kpiValue}>₹{commissionCollected.toLocaleString()}</Text>
               <Text style={styles.kpiSub}>Refunds: ₹{refundTotal.toLocaleString()}</Text>
             </View>
           </View>

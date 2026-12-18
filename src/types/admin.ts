@@ -198,13 +198,71 @@ export interface PaymentTransaction {
   timestamp: string;
 }
 
+export type AdminSubRole =
+  | 'SUPER_ADMIN'
+  | 'OPERATIONS_ADMIN'
+  | 'FINANCE_ADMIN'
+  | 'SUPPORT_AGENT';
+
+export interface RoleDefinition {
+  id: string;
+  roleKey: AdminSubRole;
+  displayName: string;
+  description: string;
+  modules: string[];
+  editable: boolean;
+}
+
+export interface CityConfig {
+  id: string;
+  name: string;
+  state: string;
+  zones: string[];
+  active: boolean;
+  serviceAvailable: boolean;
+  passEnabled: boolean;
+  assignedAdminEmails: string[];
+  activeRidesCount: number;
+}
+
+export interface CommissionRule {
+  id: string;
+  scope: 'Global' | 'City' | 'Ride Type';
+  target: string;
+  commissionPct: number;
+  passFixedPayoutPerRide: number;
+  passFixedPayoutPerKm: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface SecurityEvent {
+  id: string;
+  actorEmail: string;
+  eventType: 'Login Success' | 'Failed Login' | 'Role Change' | 'Permission Change' | 'Sensitive Action';
+  ipOrDevice: string;
+  detail: string;
+  timestamp: string;
+}
+
+export interface ServiceHealthItem {
+  id: string;
+  service: string;
+  status: 'Operational' | 'Degraded' | 'Unconfigured';
+  latencyMs: number | null;
+  detail: string;
+  lastChecked: string;
+}
+
 export interface AdminUserAccount {
   id: string;
   name: string;
   email: string;
   role: PortalRole;
+  subRole?: AdminSubRole;
   zone: string;
   permissions: string[];
+  restrictedModules?: string[];
   status: 'Active' | 'Suspended';
   lastActive: string;
 }
@@ -225,4 +283,12 @@ export interface PlatformFeatureFlags {
   helmetMandatoryCheck: boolean;
   sosAutoEscalation: boolean;
   maintenanceMode: boolean;
+}
+
+export interface GlobalPolicySettings {
+  baseSurgeCap: number;
+  passRefundPolicy: 'Pro-Rata Only' | 'Full within 24h' | 'Admin Discretion';
+  cancellationFeeRs: number;
+  freeCancelWindowMins: number;
+  passExpiryReminderDays: number;
 }

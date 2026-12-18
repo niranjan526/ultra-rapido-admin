@@ -39,12 +39,17 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 const SUPER_ADMIN_NAV: NavItem[] = [
-  { href: '/super/overview', path: '/super/overview', label: 'Executive Analytics', icon: 'pulse-outline' },
-  { href: '/super/passes', path: '/super/passes', label: 'Pass Management', icon: 'ticket-outline' },
-  { href: '/super/pricing', path: '/super/pricing', label: 'Fare & Surge Engine', icon: 'options-outline' },
-  { href: '/super/finance', path: '/super/finance', label: 'Finance & Payouts', icon: 'cash-outline' },
-  { href: '/super/admins', path: '/super/admins', label: 'Admin RBAC & Audit', icon: 'ribbon-outline' },
+  { href: '/super/overview', path: '/super/overview', label: 'Super Dashboard', icon: 'pulse-outline' },
+  { href: '/super/admins', path: '/super/admins', label: 'Admin Management', icon: 'people-circle-outline' },
+  { href: '/super/roles', path: '/super/roles', label: 'Roles & Permissions', icon: 'ribbon-outline' },
+  { href: '/super/cities', path: '/super/cities', label: 'City Management', icon: 'map-outline' },
+  { href: '/super/commission', path: '/super/commission', label: 'Commission Rules', icon: 'pie-chart-outline' },
   { href: '/super/settings', path: '/super/settings', label: 'Platform Settings', icon: 'settings-outline' },
+  { href: '/super/security', path: '/super/security', label: 'Security & Audit', icon: 'lock-closed-outline' },
+  { href: '/super/monitoring', path: '/super/monitoring', label: 'System Monitoring', icon: 'hardware-chip-outline' },
+  { href: '/super/finance', path: '/super/finance', label: 'Financial Overview', icon: 'cash-outline' },
+  { href: '/super/passes', path: '/super/passes', label: 'Pass Governance', icon: 'ticket-outline' },
+  { href: '/super/pricing', path: '/super/pricing', label: 'Fare & Surge Engine', icon: 'options-outline' },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -55,12 +60,17 @@ const PAGE_TITLES: Record<string, string> = {
   '/safety': 'Safety, SOS & Support',
   '/notifications': 'Notifications',
   '/profile': 'Admin Profile',
-  '/super/overview': 'Executive Analytics',
-  '/super/passes': 'Pass Management',
+  '/super/overview': 'Super Dashboard',
+  '/super/admins': 'Admin Management',
+  '/super/roles': 'Roles & Permissions',
+  '/super/cities': 'City Management',
+  '/super/commission': 'Commission Rules',
+  '/super/passes': 'Pass Governance',
   '/super/pricing': 'Fare & Surge Engine',
-  '/super/finance': 'Finance & Payouts',
-  '/super/admins': 'Admin RBAC & Audit',
+  '/super/finance': 'Financial Overview',
   '/super/settings': 'Platform Settings',
+  '/super/security': 'Security & Audit',
+  '/super/monitoring': 'System Monitoring',
 };
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {
