@@ -16,14 +16,29 @@ const STATUS_FILTERS: readonly ('All' | CustomerRecord['status'])[] = [
   'All',
   'Active',
   'Flagged',
+  'Suspended',
 ];
 
 export default function CustomersScreen() {
-  const { customers, rides, creditCustomerWallet, toggleCustomerFlag } = useAdmin();
+  const {
+    customers,
+    rides,
+    routePasses,
+    distancePasses,
+    transactions,
+    safetyTickets,
+    creditCustomerWallet,
+    toggleCustomerFlag,
+    updateCustomerStatus,
+  } = useAdmin();
   const { confirmAction } = useNotifications();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | CustomerRecord['status']>('All');
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+
+  const selectedCustomer = selectedCustomerId
+    ? customers.find((c) => c.id === selectedCustomerId) ?? null
+    : null;
 
   const filtered = customers.filter((c) => {
     const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
@@ -50,8 +65,37 @@ export default function CustomersScreen() {
     });
   };
 
+  const handleSuspendOrRestore = (cust: CustomerRecord) => {
+    const suspending = cust.status !== 'Suspended';
+    confirmAction({
+      title: suspending ? `Suspend ${cust.name}?` : `Reactivate ${cust.name}?`,
+      message: suspending
+        ? `Suspending ${cust.name} blocks ride bookings and pass purchases until reactivated.`
+        : `Reactivate ${cust.name}'s account back to Active status?`,
+      confirmLabel: suspending ? 'Suspend Account' : 'Reactivate Account',
+      tone: suspending ? 'danger' : 'primary',
+      onConfirm: () => updateCustomerStatus(cust.id, suspending ? 'Suspended' : 'Active'),
+    });
+  };
+
   const customerRides = selectedCustomer
     ? rides.filter((r) => r.customerName === selectedCustomer.name)
+    : [];
+  const customerPasses = selectedCustomer
+    ? [
+        ...routePasses
+          .filter((p) => p.customerName === selectedCustomer.name)
+          .map((p) => ({ id: p.id, title: p.planName, meta: `${p.usedRides}/${p.totalRides} rides · ${p.status}` })),
+        ...distancePasses
+          .filter((p) => p.customerName === selectedCustomer.name)
+          .map((p) => ({ id: p.id, title: p.planName, meta: `${p.remainingKm} km left · ${p.status}` })),
+      ]
+    : [];
+  const customerPayments = selectedCustomer
+    ? transactions.filter((t) => t.partyName === selectedCustomer.name)
+    : [];
+  const customerComplaints = selectedCustomer
+    ? safetyTickets.filter((t) => t.reporterName === selectedCustomer.name)
     : [];
 
   return (
@@ -93,7 +137,13 @@ export default function CustomersScreen() {
                   </View>
                   <StatusBadge
                     label={cust.status}
-                    tone={cust.status === 'Active' ? 'green' : 'red'}
+                    tone={
+                      cust.status === 'Active'
+                        ? 'green'
+                        : cust.status === 'Flagged'
+                        ? 'yellow'
+                        : 'red'
+                    }
                   />
                 </View>
 
@@ -119,7 +169,7 @@ export default function CustomersScreen() {
                     label="Details"
                     variant="outline"
                     size="sm"
-                    onPress={() => setSelectedCustomer(cust)}
+                    onPress={() => setSelectedCustomerId(cust.id)}
                     icon={<Ionicons name="eye-outline" size={13} color={COLORS.inkDark} />}
                   />
                   <AppButton
@@ -129,16 +179,31 @@ export default function CustomersScreen() {
                     onPress={() => creditCustomerWallet(cust.id, 50)}
                     icon={<Ionicons name="wallet-outline" size={13} color={COLORS.inkDark} />}
                   />
+                  {cust.status !== 'Suspended' ? (
+                    <AppButton
+                      label={cust.status === 'Active' ? 'Flag' : 'Unflag'}
+                      variant={cust.status === 'Active' ? 'outline' : 'success'}
+                      size="sm"
+                      onPress={() => handleToggleFlag(cust)}
+                      icon={
+                        <Ionicons
+                          name="flag-outline"
+                          size={13}
+                          color={cust.status === 'Active' ? COLORS.inkDark : COLORS.greenDark}
+                        />
+                      }
+                    />
+                  ) : null}
                   <AppButton
-                    label={cust.status === 'Active' ? 'Flag' : 'Unflag'}
-                    variant={cust.status === 'Active' ? 'outline' : 'success'}
+                    label={cust.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
+                    variant={cust.status === 'Suspended' ? 'success' : 'danger'}
                     size="sm"
-                    onPress={() => handleToggleFlag(cust)}
+                    onPress={() => handleSuspendOrRestore(cust)}
                     icon={
                       <Ionicons
-                        name="flag-outline"
+                        name={cust.status === 'Suspended' ? 'refresh-outline' : 'ban-outline'}
                         size={13}
-                        color={cust.status === 'Active' ? COLORS.inkDark : COLORS.greenDark}
+                        color={cust.status === 'Suspended' ? COLORS.greenDark : COLORS.red}
                       />
                     }
                   />
@@ -151,7 +216,7 @@ export default function CustomersScreen() {
 
       <InFrameModal
         visible={Boolean(selectedCustomer)}
-        onClose={() => setSelectedCustomer(null)}
+        onClose={() => setSelectedCustomerId(null)}
         variant="center"
         testID="customer-details-modal"
       >
@@ -168,7 +233,7 @@ export default function CustomersScreen() {
                 label="Close"
                 variant="outline"
                 size="sm"
-                onPress={() => setSelectedCustomer(null)}
+                onPress={() => setSelectedCustomerId(null)}
               />
             </View>
 
@@ -190,6 +255,62 @@ export default function CustomersScreen() {
                 <Text style={styles.detailValue}>{selectedCustomer.activePass ?? 'None'}</Text>
               </View>
             </View>
+
+            <Text style={styles.sectionTitle}>
+              Pass History ({customerPasses.length})
+            </Text>
+            {customerPasses.length === 0 ? (
+              <Text style={styles.itemSub}>No purchased passes on record.</Text>
+            ) : (
+              <View style={styles.list}>
+                {customerPasses.map((p) => (
+                  <View key={p.id} style={styles.itemCard}>
+                    <Text style={styles.boldText}>{p.id} · {p.title}</Text>
+                    <Text style={styles.itemSub}>{p.meta}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>
+              Payment History ({customerPayments.length})
+            </Text>
+            {customerPayments.length === 0 ? (
+              <Text style={styles.itemSub}>No customer payment records.</Text>
+            ) : (
+              <View style={styles.list}>
+                {customerPayments.map((t) => (
+                  <View key={t.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <Text style={[styles.boldText, styles.flex1]}>
+                        {t.id} · ₹{t.amount} ({t.kind})
+                      </Text>
+                      <StatusBadge label={t.status} tone="gray" />
+                    </View>
+                    <Text style={styles.itemSub}>{t.mode} · {t.timestamp}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>
+              Complaints &amp; Tickets ({customerComplaints.length})
+            </Text>
+            {customerComplaints.length === 0 ? (
+              <Text style={styles.itemSub}>No complaints filed.</Text>
+            ) : (
+              <View style={styles.list}>
+                {customerComplaints.map((tk) => (
+                  <View key={tk.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <Text style={[styles.boldText, styles.flex1]}>{tk.id} · {tk.category}</Text>
+                      <StatusBadge label={tk.status} tone="yellow" />
+                    </View>
+                    <Text style={styles.itemSub}>{tk.description}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             <Text style={styles.sectionTitle}>
               Customer Booking History ({customerRides.length})

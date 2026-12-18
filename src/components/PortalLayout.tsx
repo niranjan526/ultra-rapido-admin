@@ -23,11 +23,14 @@ interface NavItem {
 }
 
 const ADMIN_NAV: NavItem[] = [
-  { href: '/dashboard', path: '/dashboard', label: 'Operations Overview', icon: 'grid-outline' },
-  { href: '/rides', path: '/rides', label: 'Live Rides & Dispatch', icon: 'car-outline' },
-  { href: '/captains', path: '/captains', label: 'Captains & KYC', icon: 'shield-checkmark-outline' },
-  { href: '/customers', path: '/customers', label: 'Customers & Wallets', icon: 'people-outline' },
-  { href: '/safety', path: '/safety', label: 'Safety, SOS & Support', icon: 'warning-outline' },
+  { href: '/dashboard', path: '/dashboard', label: 'Dashboard', icon: 'grid-outline' },
+  { href: '/customers', path: '/customers', label: 'Customers', icon: 'people-outline' },
+  { href: '/captains', path: '/captains', label: 'Riders/Drivers', icon: 'shield-checkmark-outline' },
+  { href: '/rides', path: '/rides', label: 'Trips', icon: 'car-outline' },
+  { href: '/passes', path: '/passes', label: 'Passes', icon: 'ticket-outline' },
+  { href: '/fares', path: '/fares', label: 'Fares & Surge', icon: 'options-outline' },
+  { href: '/payments', path: '/payments', label: 'Payments & Payouts', icon: 'card-outline' },
+  { href: '/safety', path: '/safety', label: 'Support & SOS', icon: 'warning-outline' },
   {
     href: '/notifications',
     path: '/notifications',
@@ -35,7 +38,7 @@ const ADMIN_NAV: NavItem[] = [
     icon: 'notifications-outline',
     showUnreadBadge: true,
   },
-  { href: '/profile', path: '/profile', label: 'My Profile', icon: 'person-circle-outline' },
+  { href: '/profile', path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
 ];
 
 const SUPER_ADMIN_NAV: NavItem[] = [
@@ -48,11 +51,14 @@ const SUPER_ADMIN_NAV: NavItem[] = [
 ];
 
 const PAGE_TITLES: Record<string, string> = {
-  '/dashboard': 'Operations Overview',
-  '/rides': 'Live Rides & Dispatch',
-  '/captains': 'Captains & KYC',
-  '/customers': 'Customers & Wallets',
-  '/safety': 'Safety, SOS & Support',
+  '/dashboard': 'Dashboard',
+  '/rides': 'Trips & Dispatch',
+  '/captains': 'Riders/Drivers & KYC',
+  '/customers': 'Customers',
+  '/passes': 'Ultra Pass Management',
+  '/fares': 'Fare & Surge Settings',
+  '/payments': 'Payments & Payouts',
+  '/safety': 'Support & Complaints',
   '/notifications': 'Notifications',
   '/profile': 'Admin Profile',
   '/super/overview': 'Executive Analytics',

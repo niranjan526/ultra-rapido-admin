@@ -21,14 +21,26 @@ const STATUS_FILTERS: readonly ('All' | RideRecord['status'])[] = [
   'Cancelled',
 ];
 
+const DATE_FILTERS: readonly ('All' | RideRecord['dateBucket'])[] = [
+  'All',
+  'Today',
+  'Yesterday',
+  'Last 7 Days',
+];
+
 export default function LiveRidesScreen() {
-  const { rides, captains, assignCaptainToRide, updateRideStatus } = useAdmin();
+  const { rides, captains, assignCaptainToRide, updateRideStatus, resolveRideDispute } = useAdmin();
   const { confirmAction } = useNotifications();
   const [filter, setFilter] = useState<'All' | RideRecord['status']>('All');
+  const [dateFilter, setDateFilter] = useState<'All' | RideRecord['dateBucket']>('All');
   const [search, setSearch] = useState('');
   const [selectedCaptainByRide, setSelectedCaptainByRide] = useState<Record<string, string>>({});
   const [reassigningRideId, setReassigningRideId] = useState<string | null>(null);
-  const [selectedRide, setSelectedRide] = useState<RideRecord | null>(null);
+  const [selectedRideId, setSelectedRideId] = useState<string | null>(null);
+
+  const selectedRide = selectedRideId
+    ? rides.find((r) => r.id === selectedRideId) ?? null
+    : null;
 
   const availableCaptains = captains.filter(
     (c) => c.kycStatus === 'Approved' && c.onlineStatus !== 'Offline'
@@ -36,6 +48,7 @@ export default function LiveRidesScreen() {
 
   const filteredRides = rides.filter((r) => {
     const matchesStatus = filter === 'All' || r.status === filter;
+    const matchesDate = dateFilter === 'All' || r.dateBucket === dateFilter;
     const q = search.trim().toLowerCase();
     const matchesQuery =
       !q ||
@@ -44,7 +57,7 @@ export default function LiveRidesScreen() {
       (r.captainName?.toLowerCase().includes(q) ?? false) ||
       r.pickup.toLowerCase().includes(q) ||
       r.drop.toLowerCase().includes(q);
-    return matchesStatus && matchesQuery;
+    return matchesStatus && matchesDate && matchesQuery;
   });
 
   const badgeTone = (status: RideRecord['status']): BadgeTone => {
@@ -93,6 +106,7 @@ export default function LiveRidesScreen() {
           />
 
           <FilterChips options={STATUS_FILTERS} selected={filter} onSelect={setFilter} />
+          <FilterChips options={DATE_FILTERS} selected={dateFilter} onSelect={setDateFilter} />
 
           <View style={styles.list}>
             {filteredRides.length === 0 ? (
@@ -114,6 +128,10 @@ export default function LiveRidesScreen() {
                         PIN {ride.pin} · {ride.createdAt}
                       </Text>
                     </View>
+                    <StatusBadge
+                      label={ride.passApplied ? 'PASS' : 'NORMAL'}
+                      tone={ride.passApplied ? 'blue' : 'gray'}
+                    />
                     <StatusBadge label={ride.status} tone={badgeTone(ride.status)} />
                   </View>
 
@@ -199,7 +217,7 @@ export default function LiveRidesScreen() {
                       label="Details"
                       variant="outline"
                       size="sm"
-                      onPress={() => setSelectedRide(ride)}
+                      onPress={() => setSelectedRideId(ride.id)}
                       icon={<Ionicons name="eye-outline" size={13} color={COLORS.inkDark} />}
                     />
                     {canReassign && reassigningRideId !== ride.id ? (
@@ -247,7 +265,7 @@ export default function LiveRidesScreen() {
 
       <InFrameModal
         visible={Boolean(selectedRide)}
-        onClose={() => setSelectedRide(null)}
+        onClose={() => setSelectedRideId(null)}
         variant="center"
         testID="booking-details-modal"
       >
@@ -264,7 +282,7 @@ export default function LiveRidesScreen() {
                 label="Close"
                 variant="outline"
                 size="sm"
-                onPress={() => setSelectedRide(null)}
+                onPress={() => setSelectedRideId(null)}
               />
             </View>
 
@@ -278,25 +296,54 @@ export default function LiveRidesScreen() {
                 <Text style={styles.detailValue}>{selectedRide.captainName ?? 'Unassigned'}</Text>
               </View>
               <View style={styles.detailCell}>
-                <Text style={styles.detailLabel}>PICKUP</Text>
+                <Text style={styles.detailLabel}>PICKUP ({selectedRide.distanceKm} km)</Text>
                 <Text style={styles.detailValue}>{selectedRide.pickup}</Text>
               </View>
               <View style={styles.detailCell}>
-                <Text style={styles.detailLabel}>DROP</Text>
+                <Text style={styles.detailLabel}>DROP ({selectedRide.durationMins} min)</Text>
                 <Text style={styles.detailValue}>{selectedRide.drop}</Text>
               </View>
               <View style={styles.detailCell}>
-                <Text style={styles.detailLabel}>FARE &amp; PAYMENT</Text>
+                <Text style={styles.detailLabel}>TYPE &amp; PAYMENT</Text>
                 <Text style={styles.detailValue}>
-                  ₹{selectedRide.fare} · {selectedRide.paymentMode}
+                  {selectedRide.passApplied ? 'Pass Ride' : 'Normal'} · {selectedRide.paymentMode}
                 </Text>
               </View>
               <View style={styles.detailCell}>
-                <Text style={styles.detailLabel}>PIN &amp; STATUS</Text>
+                <Text style={styles.detailLabel}>OTP &amp; DISPUTE</Text>
                 <Text style={styles.detailValue}>
-                  PIN {selectedRide.pin} · {selectedRide.status}
+                  PIN {selectedRide.pin} ({selectedRide.otpStatus}) · {selectedRide.disputeStatus}
                 </Text>
               </View>
+            </View>
+
+            <View style={styles.fareBreakdownBox}>
+              <Text style={styles.detailLabel}>FARE BREAKDOWN (₹{selectedRide.fare})</Text>
+              <Text style={styles.itemSub}>
+                Base ₹{selectedRide.fareBreakdown.baseFare} · Distance ₹{selectedRide.fareBreakdown.distanceFare} · Time ₹{selectedRide.fareBreakdown.timeFare}
+              </Text>
+              <Text style={styles.itemSub}>
+                Waiting ₹{selectedRide.fareBreakdown.waitingCharge} · Surge ₹{selectedRide.fareBreakdown.surgeAmount} · Pass Disc -₹{selectedRide.fareBreakdown.passDiscount}
+              </Text>
+            </View>
+
+            <View style={styles.actionsRow}>
+              {selectedRide.disputeStatus !== 'Resolved' ? (
+                <AppButton
+                  label="Resolve Dispute"
+                  variant="success"
+                  size="sm"
+                  onPress={() => resolveRideDispute(selectedRide.id, 'Resolved', 'Resolved by Operations Admin')}
+                />
+              ) : null}
+              {selectedRide.disputeStatus === 'None' ? (
+                <AppButton
+                  label="Flag Dispute"
+                  variant="danger"
+                  size="sm"
+                  onPress={() => resolveRideDispute(selectedRide.id, 'Open', 'Flagged from Trip Details')}
+                />
+              ) : null}
             </View>
           </>
         ) : null}
@@ -481,5 +528,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.inkDark,
     marginTop: 2,
+  },
+  fareBreakdownBox: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 10,
+    padding: 10,
+    gap: 3,
   },
 });

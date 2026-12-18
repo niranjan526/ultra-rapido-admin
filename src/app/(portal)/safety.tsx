@@ -17,10 +17,15 @@ const TICKET_FILTERS: readonly ('All' | SafetyTicket['status'])[] = [
 ];
 
 export default function SafetySupportScreen() {
-  const { safetyTickets, updateSafetyTicketStatus } = useAdmin();
+  const { safetyTickets, session, updateSafetyTicketStatus, assignSafetyTicket } = useAdmin();
   const [filter, setFilter] = useState<'All' | SafetyTicket['status']>('All');
+  const [roleFilter, setRoleFilter] = useState<'All' | 'Customer' | 'Captain'>('All');
 
-  const filtered = safetyTickets.filter((t) => filter === 'All' || t.status === filter);
+  const filtered = safetyTickets.filter(
+    (t) =>
+      (filter === 'All' || t.status === filter) &&
+      (roleFilter === 'All' || t.reporterRole === roleFilter)
+  );
 
   const severityTone = (severity: SafetyTicket['severity']): BadgeTone => {
     if (severity === 'SOS Critical') return 'red';
@@ -60,6 +65,12 @@ export default function SafetySupportScreen() {
         </View>
 
         <FilterChips options={TICKET_FILTERS} selected={filter} onSelect={setFilter} />
+        <FilterChips
+          options={['All', 'Customer', 'Captain'] as const}
+          selected={roleFilter}
+          onSelect={setRoleFilter}
+          formatLabel={(r) => (r === 'All' ? 'All Complaints' : `${r} Complaints`)}
+        />
 
         <View style={styles.list}>
           {filtered.length === 0 ? (
@@ -88,10 +99,20 @@ export default function SafetySupportScreen() {
               <View>
                 <Text style={styles.category}>{ticket.category}</Text>
                 <Text style={styles.desc}>{ticket.description}</Text>
+                <Text style={styles.itemSub}>
+                  Assigned: {ticket.assignedTo ?? 'Unassigned'}
+                  {ticket.resolutionNote ? ` · Note: ${ticket.resolutionNote}` : ''}
+                </Text>
               </View>
 
               {ticket.status !== 'Resolved' ? (
                 <View style={styles.actionsRow}>
+                  <AppButton
+                    label="Assign to Me"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => assignSafetyTicket(ticket.id, session?.name ?? 'Ops Admin')}
+                  />
                   {ticket.status === 'Open' ? (
                     <AppButton
                       label="Investigate"
@@ -105,7 +126,13 @@ export default function SafetySupportScreen() {
                     label="Mark Resolved"
                     variant="success"
                     size="sm"
-                    onPress={() => updateSafetyTicketStatus(ticket.id, 'Resolved')}
+                    onPress={() =>
+                      updateSafetyTicketStatus(
+                        ticket.id,
+                        'Resolved',
+                        `Resolved by ${session?.name ?? 'Admin'}`
+                      )
+                    }
                     icon={
                       <Ionicons
                         name="checkmark-circle-outline"

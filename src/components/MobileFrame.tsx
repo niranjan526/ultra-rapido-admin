@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSegments } from 'expo-router';
-import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, MOBILE_FRAME } from '../theme/tokens';
 
@@ -11,18 +11,21 @@ export function MobileFrame({ children }: { children: React.ReactNode }) {
   const isDesktopWeb = Platform.OS === 'web' && width >= 460;
 
   if (isDesktopWeb) {
+    const stagePadding = width < 480 || height < 720 ? 8 : 16;
+    const frameWidth = Math.min(MOBILE_FRAME.width, Math.max(320, width - stagePadding * 2));
+    const frameHeight = Math.min(MOBILE_FRAME.height, Math.max(480, height - stagePadding * 2));
+
     return (
-      <ScrollView
-        style={styles.desktopStageScroll}
-        contentContainerStyle={[
-          styles.desktopStageContent,
-          { minHeight: Math.max(height, MOBILE_FRAME.height + 32) },
-        ]}
+      <View
+        style={[styles.desktopStage, { padding: stagePadding }]}
       >
-        <View style={styles.desktopFrame} testID="mobile-frame">
+        <View
+          style={[styles.desktopFrame, { width: frameWidth, height: frameHeight }]}
+          testID="mobile-frame"
+        >
           <View style={styles.frameScreen}>{children}</View>
         </View>
-      </ScrollView>
+      </View>
     );
   }
 
@@ -48,15 +51,13 @@ export function MobileFrame({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  desktopStageScroll: {
+  desktopStage: {
     flex: 1,
+    width: '100%',
+    height: '100%',
     backgroundColor: COLORS.ink,
-  },
-  desktopStageContent: {
-    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
   },
   desktopFrame: {
     width: MOBILE_FRAME.width,

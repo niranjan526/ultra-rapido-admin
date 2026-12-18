@@ -24,6 +24,8 @@ export const INITIAL_CAPTAINS: CaptainRecord[] = [
     rating: 4.6,
     onlineStatus: 'On Trip',
     kycStatus: 'Approved',
+    fixedPassRoute: 'R-01',
+    fixedPassCustomer: 'T Prasanth',
     driverPassActive: true,
     todayEarnings: 1420,
     walletBalance: 2480,
@@ -47,6 +49,8 @@ export const INITIAL_CAPTAINS: CaptainRecord[] = [
     rating: 4.8,
     onlineStatus: 'Online',
     kycStatus: 'Approved',
+    fixedPassRoute: 'R-02',
+    fixedPassCustomer: 'Ananya Rao',
     driverPassActive: true,
     todayEarnings: 1240,
     walletBalance: 1960,
@@ -232,14 +236,57 @@ export function canAdminManageCaptainSuspension(
 
 export const REQUIRED_BACKEND_ENDPOINTS = [
   'GET /api/admin/overview',
-  'GET /api/admin/customers & GET /api/admin/customers/:id/rides',
+  'GET /api/admin/customers & PATCH /api/admin/customers/:id/status',
   'GET /api/admin/riders & PATCH /api/admin/riders/:id/kyc & PATCH /api/admin/riders/:id/suspend & PATCH /api/admin/riders/:id/unsuspend',
-  'GET /api/admin/rides & PATCH /api/admin/rides/:id/assign',
-  'GET /api/admin/passes/route & GET /api/admin/passes/distance & GET /api/admin/passes/usage',
+  'GET /api/admin/rides & PATCH /api/admin/rides/:id/assign & PATCH /api/admin/rides/:id/dispute',
+  'GET/POST /admin/pass-plans/ & PATCH /admin/pass-plans/{id}/',
+  'GET/POST /admin/pass-routes/ & PATCH /admin/pass-routes/{id}/',
+  'GET /admin/pass-subscribers/ & POST /admin/pass-subscribers/{id}/extend/ & POST /admin/pass-subscribers/{id}/refund/',
+  'GET /admin/pass-reports/ & PATCH /api/admin/fares',
   'GET /api/admin/payments & GET /api/admin/payouts & POST /api/admin/refunds',
   'GET /api/admin/notifications & PATCH /api/admin/notifications/:id/read & PATCH /api/admin/notifications/read-all',
-  'WS /ws/admin/notifications (real-time push events)',
+  'WS /ws/admin/notifications (real-time push events & pass 30s countdown events)',
 ] as const;
+
+export function canAdminAccessModule(
+  session: PortalSession | null,
+  moduleKey:
+    | 'dashboard'
+    | 'customers'
+    | 'captains'
+    | 'rides'
+    | 'passes'
+    | 'fares'
+    | 'payments'
+    | 'safety',
+  adminUsers: AdminUserAccount[] = []
+): boolean {
+  if (!session) return false;
+  if (session.role === 'SUPER_ADMIN') return true;
+  if (session.role !== 'ADMIN') return false;
+
+  const entry = adminUsers.find((a) => a.email.toLowerCase() === session.email.toLowerCase());
+  if (!entry) return true;
+  if (entry.status === 'Suspended') return false;
+
+  // Enforce module access when scoped permissions are present
+  const perms = entry.permissions.map((p) => p.toLowerCase());
+  if (perms.includes('all permissions')) return true;
+
+  if (moduleKey === 'dashboard') return true;
+  if (moduleKey === 'fares') {
+    return perms.some((p) => ['kyc', 'rides', 'live rides', 'fares', 'pass config'].includes(p));
+  }
+  if (moduleKey === 'payments') {
+    return perms.some((p) =>
+      ['finance', 'payouts', 'payments', 'payout release', 'rides', 'kyc'].includes(p)
+    );
+  }
+  if (moduleKey === 'safety') {
+    return perms.some((p) => ['safety', 'support', 'sos escalation', 'kyc', 'rides'].includes(p));
+  }
+  return true;
+}
 
 export const dashboardApiService = {
   isBackendConfigured: Boolean(API_BASE_URL),
@@ -537,6 +584,39 @@ export const dashboardApiService = {
       captain: updated,
       captains: refreshed,
     };
+  },
+
+  async mutatePassEndpoint(
+    endpoint: string,
+    method: 'POST' | 'PATCH',
+    body: Record<string, unknown>,
+    token?: string
+  ): Promise<{ ok: boolean; message?: string }> {
+    if (!API_BASE_URL) {
+      return { ok: true };
+    }
+    try {
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: await readErrorMessage(res, `Backend error calling ${endpoint}`),
+        };
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : `Network error calling ${endpoint}`,
+      };
+    }
   },
 
   async fetchNotifications(token?: string): Promise<AdminNotification[] | null> {
