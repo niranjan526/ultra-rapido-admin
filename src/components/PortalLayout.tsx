@@ -152,35 +152,22 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               setPopoverOpen((prev) => !prev);
             }}
           />
-          {canSwitchRole ? (
+          {canSwitchRole && isSuperAdmin ? (
             <Pressable
               onPress={handleSwitchRole}
               accessibilityRole="button"
-              style={[
-                styles.rolePill,
-                isSuperAdmin ? styles.rolePillSuper : styles.rolePillAdmin,
-              ]}
+              style={[styles.rolePill, styles.rolePillSuper]}
             >
               <Ionicons
-                name={isSuperAdmin ? 'ribbon-outline' : 'person-outline'}
+                name="ribbon-outline"
                 size={12}
-                color={isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark}
+                color={COLORS.brandGoldDark}
               />
-              <Text
-                style={[
-                  styles.rolePillText,
-                  { color: isSuperAdmin ? COLORS.brandGoldDark : COLORS.blueDark },
-                ]}
-              >
-                {isSuperAdmin ? 'SUPER' : 'ADMIN'}
+              <Text style={[styles.rolePillText, { color: COLORS.brandGoldDark }]}>
+                SUPER
               </Text>
             </Pressable>
-          ) : (
-            <View style={[styles.rolePill, styles.rolePillAdmin]}>
-              <Ionicons name="person-outline" size={12} color={COLORS.blueDark} />
-              <Text style={[styles.rolePillText, { color: COLORS.blueDark }]}>ADMIN</Text>
-            </View>
-          )}
+          ) : null}
         </View>
       </View>
 
@@ -532,10 +519,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: 999,
     borderWidth: 1,
-  },
-  rolePillAdmin: {
-    backgroundColor: COLORS.blueBg,
-    borderColor: COLORS.blueBorder,
   },
   rolePillSuper: {
     backgroundColor: COLORS.brandYellow,
