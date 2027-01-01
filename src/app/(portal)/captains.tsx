@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
@@ -405,6 +405,75 @@ export default function CaptainsKycScreen() {
               </>
             ) : null}
 
+            {selectedCaptain.vehiclePhotos &&
+            (selectedCaptain.vehiclePhotos.frontImageUrl ||
+              selectedCaptain.vehiclePhotos.sideImageUrl ||
+              selectedCaptain.vehiclePhotos.rearImageUrl) ? (
+              <>
+                <Text style={styles.sectionTitle}>Vehicle Photos</Text>
+                <View style={styles.mediaRow}>
+                  {[
+                    { label: 'Front', url: selectedCaptain.vehiclePhotos.frontImageUrl },
+                    { label: 'Side', url: selectedCaptain.vehiclePhotos.sideImageUrl },
+                    { label: 'Rear', url: selectedCaptain.vehiclePhotos.rearImageUrl },
+                  ]
+                    .filter((item): item is { label: string; url: string } => Boolean(item.url))
+                    .map((item) => (
+                      <Pressable
+                        key={item.label}
+                        onPress={() => void Linking.openURL(item.url)}
+                        style={styles.mediaThumbBox}
+                      >
+                        <Image source={{ uri: item.url }} style={styles.mediaThumb} />
+                        <Text style={styles.mediaLabel}>{item.label}</Text>
+                      </Pressable>
+                    ))}
+                </View>
+              </>
+            ) : null}
+
+            {selectedCaptain.documentFiles && selectedCaptain.documentFiles.length > 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>
+                  Uploaded KYC Files ({selectedCaptain.documentFiles.length})
+                </Text>
+                <View style={styles.list}>
+                  {selectedCaptain.documentFiles.map((doc) => (
+                    <View key={doc.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <Text style={[styles.kvText, styles.bold, styles.flex1]}>
+                          {doc.documentType}
+                          {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
+                        </Text>
+                        <StatusBadge
+                          label={doc.status}
+                          tone={doc.status === 'verified' ? 'green' : doc.status === 'rejected' ? 'red' : 'yellow'}
+                        />
+                      </View>
+                      <View style={styles.actionsRow}>
+                        {doc.frontFileUrl ? (
+                          <AppButton
+                            label="View Front"
+                            variant="outline"
+                            size="sm"
+                            onPress={() => void Linking.openURL(doc.frontFileUrl!)}
+                          />
+                        ) : null}
+                        {doc.backFileUrl ? (
+                          <AppButton
+                            label="View Back"
+                            variant="outline"
+                            size="sm"
+                            onPress={() => void Linking.openURL(doc.backFileUrl!)}
+                          />
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+
             <Text style={styles.sectionTitle}>Rider Ride History ({captainRides.length})</Text>
             {captainRides.length === 0 ? (
               <Text style={styles.itemSub}>No rides recorded in current state.</Text>
@@ -540,4 +609,16 @@ const styles = StyleSheet.create({
   detailLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSubtle },
   detailValue: { fontSize: 12, fontWeight: '600', color: COLORS.inkDark, marginTop: 2 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: COLORS.inkDark },
+  mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mediaThumbBox: {
+    width: 92,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  mediaThumb: { width: 92, height: 68 },
+  mediaLabel: { fontSize: 10, fontWeight: '600', color: COLORS.inkDark, paddingVertical: 4 },
 });

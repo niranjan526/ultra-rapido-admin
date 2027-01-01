@@ -1041,7 +1041,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [passRoutes, setPassRoutes] = useState<PassRouteConfig[]>(INITIAL_PASS_ROUTES);
   const [routePasses, setRoutePasses] = useState<PurchasedRoutePass[]>(INITIAL_ROUTE_PASSES);
   const [distancePasses, setDistancePasses] = useState<PurchasedDistancePass[]>(INITIAL_DISTANCE_PASSES);
-  const [passUsageHistory] = useState<PassUsageRecord[]>(INITIAL_PASS_USAGE);
+  const [passUsageHistory, setPassUsageHistory] = useState<PassUsageRecord[]>(INITIAL_PASS_USAGE);
   const [passRequests, setPassRequests] = useState<PassRequestMonitorItem[]>(INITIAL_PASS_REQUESTS);
   const [substituteEvents, setSubstituteEvents] = useState<SubstituteDriverEvent[]>(
     INITIAL_SUBSTITUTE_EVENTS
@@ -1125,12 +1125,24 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   const [serviceHealth, setServiceHealth] = useState<ServiceHealthItem[]>(buildHealthSnapshot);
   const refreshServiceHealth = () => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      void dashboardApiService
+        .fetchSystemMonitoring(session.token)
+        .then((items) => setServiceHealth(items))
+        .catch(() => {
+          setServiceHealth(buildHealthSnapshot());
+        });
+      return;
+    }
     setServiceHealth(buildHealthSnapshot());
     pushAudit('Refreshed System Health Diagnostics', 'Platform Monitoring');
   };
 
-  // Seed initial notifications strictly from existing actionable records in state
+  // Seed initial notifications only when running offline without backend API
   useEffect(() => {
+    if (dashboardApiService.isBackendConfigured) {
+      return;
+    }
     const initialItems: NotifyInput[] = [];
 
     safetyTickets
@@ -1221,18 +1233,95 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void dashboardApiService
-      .fetchCaptains(session?.token, INITIAL_CAPTAINS)
-      .then((loaded) => {
-        if (!cancelled) {
-          setCaptains(loaded);
+    const token = session?.token;
+
+    const loadAllData = async () => {
+      if (!dashboardApiService.isBackendConfigured) {
+        try {
+          const loaded = await dashboardApiService.fetchCaptains(undefined, INITIAL_CAPTAINS);
+          if (!cancelled) setCaptains(loaded);
+        } catch {
+          // Offline fallback handled
         }
-      })
-      .catch(() => {
-        // Preserve current records if backend fetch fails
-      });
+        return;
+      }
+      if (!token) return;
+
+      const results = await Promise.allSettled([
+        dashboardApiService.fetchCaptains(token, INITIAL_CAPTAINS),
+        dashboardApiService.fetchCustomers(token),
+        dashboardApiService.fetchRides(token),
+        dashboardApiService.fetchSafetyTickets(token),
+        dashboardApiService.fetchPassesSnapshot(token),
+        dashboardApiService.fetchPaymentsAndPayouts(token),
+        dashboardApiService.fetchFaresAndPromos(token),
+        dashboardApiService.fetchSuperOverview(token),
+      ]);
+      if (cancelled) return;
+
+      const [capRes, custRes, rideRes, safetyRes, passRes, payRes, fareRes, superRes] = results;
+      if (capRes.status === 'fulfilled') setCaptains(capRes.value);
+      if (custRes.status === 'fulfilled') setCustomers(custRes.value);
+      if (rideRes.status === 'fulfilled') setRides(rideRes.value);
+      if (safetyRes.status === 'fulfilled') setSafetyTickets(safetyRes.value);
+      if (passRes.status === 'fulfilled') {
+        setPassPlans(passRes.value.passPlans);
+        setPassRoutes(passRes.value.passRoutes);
+        setRoutePasses(passRes.value.routePasses);
+        setDistancePasses(passRes.value.distancePasses);
+        setPassUsageHistory(passRes.value.passUsageHistory);
+        setPassRequests(passRes.value.passRequests);
+        setSubstituteEvents(passRes.value.substituteEvents);
+      }
+      if (payRes.status === 'fulfilled') {
+        setPayouts(payRes.value.payouts);
+        setTransactions(payRes.value.transactions);
+      }
+      if (fareRes.status === 'fulfilled') {
+        setRateCards(fareRes.value.rateCards);
+        setPromos(fareRes.value.promos);
+      }
+      if (superRes.status === 'fulfilled') {
+        setAdminUsers(superRes.value.adminUsers);
+        setRoles(superRes.value.roles);
+        setCities(superRes.value.cities);
+        setCommissionRules(superRes.value.commissionRules);
+        setSecurityEvents(superRes.value.securityEvents);
+        setServiceHealth(superRes.value.serviceHealth);
+        setGlobalPolicies(superRes.value.globalPolicies);
+        setFeatureFlags(superRes.value.featureFlags);
+        setAuditLogs(superRes.value.auditLogs);
+      }
+    };
+
+    void loadAllData();
+
+    const unsubscribe =
+      dashboardApiService.isBackendConfigured && token
+        ? dashboardApiService.subscribeRealtimeNotifications(
+            () => {},
+            token,
+            (eventName) => {
+              if (eventName === 'admin:driver_submitted') {
+                void dashboardApiService.fetchCaptains(token).then((list) => {
+                  if (!cancelled) setCaptains(list);
+                });
+              } else if (eventName === 'admin:ride_created') {
+                void dashboardApiService.fetchRides(token).then((list) => {
+                  if (!cancelled) setRides(list);
+                });
+              } else if (eventName === 'admin:sos_alert' || eventName === 'admin:support_ticket') {
+                void dashboardApiService.fetchSafetyTickets(token).then((list) => {
+                  if (!cancelled) setSafetyTickets(list);
+                });
+              }
+            }
+          )
+        : () => {};
+
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [session?.token]);
 
@@ -1403,8 +1492,49 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const runSyncedAction = (
+    actionLabel: string,
+    route: string,
+    task: () => Promise<void>
+  ) => {
+    void task().catch((err) => {
+      notify({
+        dedupeKey: `api-err-${actionLabel}-${Date.now()}`,
+        category: 'system_alert',
+        title: `${actionLabel} Failed`,
+        message: err instanceof Error ? err.message : 'Backend request failed.',
+        targetRoute: route,
+        severity: 'critical',
+      });
+    });
+  };
+
   const creditCustomerWallet = (customerId: string, amount: number) => {
     const cust = customers.find((c) => c.id === customerId);
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Credit Wallet', '/customers', async () => {
+        const res = await dashboardApiService.creditCustomerWallet(
+          customerId,
+          amount,
+          token,
+          'Admin portal credit'
+        );
+        setCustomers((prev) => prev.map((c) => (c.id === customerId ? res.customer : c)));
+        setTransactions((prev) => [res.transaction, ...prev]);
+        notify({
+          dedupeKey: `wallet-credit-${customerId}-${Date.now()}`,
+          category: 'payment_update',
+          title: 'Customer Wallet Credited',
+          message: `Credited ₹${amount} to ${res.customer.name}'s Ultra Wallet.`,
+          targetRoute: '/customers',
+          targetEntityId: customerId,
+          severity: 'success',
+        });
+      });
+      return;
+    }
+
     setCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId ? { ...c, walletBalance: c.walletBalance + amount } : c
@@ -1441,6 +1571,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     const cust = customers.find((c) => c.id === customerId);
     if (!cust) return;
     const nextStatus = cust.status === 'Active' ? 'Flagged' : 'Active';
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Customer Status', '/customers', async () => {
+        const updated = await dashboardApiService.updateCustomerStatus(customerId, nextStatus, token);
+        setCustomers((prev) => prev.map((c) => (c.id === customerId ? updated : c)));
+      });
+      return;
+    }
+
     setCustomers((prev) =>
       prev.map((c) => (c.id === customerId ? { ...c, status: nextStatus } : c))
     );
@@ -1462,6 +1601,24 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const updateCustomerStatus = (customerId: string, status: CustomerRecord['status']) => {
     const cust = customers.find((c) => c.id === customerId);
     if (!cust || cust.status === status) return;
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Customer Status', '/customers', async () => {
+        const updated = await dashboardApiService.updateCustomerStatus(customerId, status, token);
+        setCustomers((prev) => prev.map((c) => (c.id === customerId ? updated : c)));
+        notify({
+          dedupeKey: `customer-status-${customerId}-${status}-${Date.now()}`,
+          category: 'customer_registration',
+          title: `Customer Account ${status}`,
+          message: `${updated.name} account status updated to ${status}.`,
+          targetRoute: '/customers',
+          targetEntityId: customerId,
+          severity: status === 'Suspended' || status === 'Flagged' ? 'warning' : 'success',
+        });
+      });
+      return;
+    }
+
     setCustomers((prev) =>
       prev.map((c) => {
         if (c.id !== customerId) return c;
@@ -1492,6 +1649,29 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const assignCaptainToRide = (rideId: string, captainName: string, isReassignment = false) => {
+    const matchedCap = captains.find((c) => c.name === captainName);
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Assign Captain', '/rides', async () => {
+        const updated = await dashboardApiService.assignCaptainToRide(
+          rideId,
+          { captainId: matchedCap?.id, captainName, isReassignment },
+          token
+        );
+        setRides((prev) => prev.map((r) => (r.id === rideId ? updated : r)));
+        notify({
+          dedupeKey: `ride-assign-${rideId}-${captainName}-${Date.now()}`,
+          category: isReassignment ? 'rider_reassignment' : 'ride_booking',
+          title: isReassignment ? `Rider Reassigned on ${rideId}` : `Rider Assigned on ${rideId}`,
+          message: `${updated.captainName ?? captainName} assigned to ${updated.customerName}.`,
+          targetRoute: '/rides',
+          targetEntityId: rideId,
+          severity: 'info',
+        });
+      });
+      return;
+    }
+
     const ride = rides.find((r) => r.id === rideId);
     setRides((prev) =>
       prev.map((r) =>
@@ -1518,6 +1698,29 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateRideStatus = (rideId: string, status: RideRecord['status']) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Ride Status', '/rides', async () => {
+        const updated = await dashboardApiService.updateRideStatus(rideId, status, token);
+        setRides((prev) => prev.map((r) => (r.id === rideId ? updated : r)));
+        notify({
+          dedupeKey: `ride-status-${rideId}-${status}-${Date.now()}`,
+          category:
+            status === 'Completed'
+              ? 'ride_completion'
+              : status === 'Cancelled'
+                ? 'ride_cancellation'
+                : 'ride_booking',
+          title: `Ride ${rideId} → ${updated.status}`,
+          message: `${updated.customerName}'s ride marked ${updated.status}.`,
+          targetRoute: '/rides',
+          targetEntityId: rideId,
+          severity: status === 'Completed' ? 'success' : status === 'Cancelled' ? 'warning' : 'info',
+        });
+      });
+      return;
+    }
+
     const ride = rides.find((r) => r.id === rideId);
     setRides((prev) => prev.map((r) => (r.id === rideId ? { ...r, status } : r)));
     pushAudit(`Changed ride status to ${status}`, `Ride ${rideId}`);
@@ -1573,6 +1776,20 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     disputeStatus: 'Open' | 'Resolved',
     reason?: string
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Resolve Ride Dispute', '/rides', async () => {
+        const updated = await dashboardApiService.resolveRideDispute(
+          rideId,
+          disputeStatus,
+          token,
+          reason
+        );
+        setRides((prev) => prev.map((r) => (r.id === rideId ? updated : r)));
+      });
+      return;
+    }
+
     const ride = rides.find((r) => r.id === rideId);
     setRides((prev) =>
       prev.map((r) =>
@@ -1600,6 +1817,20 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     status: SafetyTicket['status'],
     resolutionNote?: string
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Safety Ticket', '/safety', async () => {
+        const updated = await dashboardApiService.updateSafetyTicketStatus(
+          ticketId,
+          status,
+          token,
+          resolutionNote
+        );
+        setSafetyTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
+      });
+      return;
+    }
+
     setSafetyTickets((prev) =>
       prev.map((t) =>
         t.id === ticketId
@@ -1620,6 +1851,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const assignSafetyTicket = (ticketId: string, assignee: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Assign Safety Ticket', '/safety', async () => {
+        const updated = await dashboardApiService.assignSafetyTicket(ticketId, assignee, token);
+        setSafetyTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
+      });
+      return;
+    }
+
     setSafetyTickets((prev) =>
       prev.map((t) =>
         t.id === ticketId
@@ -1635,6 +1875,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createPassPlan = (plan: Omit<PassPlanConfig, 'id'>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Create Pass Plan', '/passes', async () => {
+        const created = await dashboardApiService.createPassPlan(plan, token);
+        setPassPlans((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     const newId = `plan-${Date.now()}`;
     setPassPlans((prev) => [{ id: newId, ...plan }, ...prev]);
     void dashboardApiService.mutatePassEndpoint('/admin/pass-plans/', 'POST', plan, session?.token);
@@ -1666,6 +1915,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       >
     >
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Pass Plan', '/passes', async () => {
+        const updated = await dashboardApiService.updatePassPlan(planId, patch, token);
+        setPassPlans((prev) => prev.map((p) => (p.id === planId ? updated : p)));
+      });
+      return;
+    }
+
     const plan = passPlans.find((p) => p.id === planId);
     setPassPlans((prev) =>
       prev.map((p) => (p.id === planId ? { ...p, ...patch } : p))
@@ -1694,6 +1952,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addPassRoute = (route: Omit<PassRouteConfig, 'id'>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Add Pass Route', '/passes', async () => {
+        const created = await dashboardApiService.createPassRoute(route, token);
+        setPassRoutes((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     const nextNum = passRoutes.length + 1;
     const newId = `R-${String(nextNum).padStart(2, '0')}`;
     setPassRoutes((prev) => [{ id: newId, ...route }, ...prev]);
@@ -1716,6 +1983,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const togglePassRoute = (routeId: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Toggle Pass Route', '/passes', async () => {
+        const updated = await dashboardApiService.togglePassRoute(routeId, token);
+        setPassRoutes((prev) => prev.map((r) => (r.id === routeId ? updated : r)));
+      });
+      return;
+    }
+
     const route = passRoutes.find((r) => r.id === routeId);
     setPassRoutes((prev) =>
       prev.map((r) => (r.id === routeId ? { ...r, active: !r.active } : r))
@@ -1725,11 +2001,31 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const syncPassesSnapshot = async (token: string) => {
+    const snap = await dashboardApiService.fetchPassesSnapshot(token);
+    setPassPlans(snap.passPlans);
+    setPassRoutes(snap.passRoutes);
+    setRoutePasses(snap.routePasses);
+    setDistancePasses(snap.distancePasses);
+    setPassUsageHistory(snap.passUsageHistory);
+    setPassRequests(snap.passRequests);
+    setSubstituteEvents(snap.substituteEvents);
+  };
+
   const extendPassValidity = (
     passId: string,
     passType: 'Route Pass' | 'Distance Pass',
     extraDays: number
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Extend Pass', '/passes', async () => {
+        await dashboardApiService.extendPassValidity(passId, extraDays, token);
+        await syncPassesSnapshot(token);
+      });
+      return;
+    }
+
     void dashboardApiService.mutatePassEndpoint(
       `/admin/pass-subscribers/${passId}/extend/`,
       'POST',
@@ -1778,6 +2074,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     passType: 'Route Pass' | 'Distance Pass',
     bonusAmount: number
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Add Pass Bonus', '/passes', async () => {
+        await dashboardApiService.addBonusPassAllowance(passId, bonusAmount, token);
+        await syncPassesSnapshot(token);
+      });
+      return;
+    }
+
     if (passType === 'Route Pass') {
       setRoutePasses((prev) =>
         prev.map((p) =>
@@ -1815,6 +2120,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     passType: 'Route Pass' | 'Distance Pass',
     mode: 'full' | 'pro-rata'
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Refund Pass', '/passes', async () => {
+        await dashboardApiService.refundPass(passId, mode, token);
+        await syncPassesSnapshot(token);
+        const pay = await dashboardApiService.fetchPaymentsAndPayouts(token);
+        setPayouts(pay.payouts);
+        setTransactions(pay.transactions);
+      });
+      return;
+    }
+
     void dashboardApiService.mutatePassEndpoint(
       `/admin/pass-subscribers/${passId}/refund/`,
       'POST',
@@ -1878,6 +2195,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     captainId: string,
     captainName: string
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Assign Pass Captain', '/passes', async () => {
+        await dashboardApiService.assignFixedDriverToPass(passId, { captainId, captainName }, token);
+        await syncPassesSnapshot(token);
+      });
+      return;
+    }
+
     if (passType === 'Route Pass') {
       setRoutePasses((prev) =>
         prev.map((p) =>
@@ -1907,6 +2233,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     passId: string,
     patch: Pick<PurchasedRoutePass, 'scheduleWindow' | 'pickupLocation' | 'dropLocation'>
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Pass Schedule', '/passes', async () => {
+        await dashboardApiService.updateRoutePassSchedule(passId, patch, token);
+        await syncPassesSnapshot(token);
+      });
+      return;
+    }
+
     setRoutePasses((prev) =>
       prev.map((p) => (p.id === passId ? { ...p, ...patch } : p))
     );
@@ -1914,6 +2249,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleDistanceOverrunPolicy = (passId: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Toggle Overrun Policy', '/passes', async () => {
+        await dashboardApiService.toggleDistanceOverrunPolicy(passId, token);
+        await syncPassesSnapshot(token);
+      });
+      return;
+    }
+
     setDistancePasses((prev) =>
       prev.map((p) =>
         p.id === passId ? { ...p, allowOverrunTopUp: !p.allowOverrunTopUp } : p
@@ -2015,6 +2359,19 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   const recordDriverPenalty = (captainName: string, amount: number, reason: string) => {
     if (amount <= 0) return;
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      const cap = captains.find((c) => c.name === captainName);
+      runSyncedAction('Record Penalty', '/payments', async () => {
+        const res = await dashboardApiService.recordDriverPenalty(
+          { driverId: cap?.id, captainName, amount, reason },
+          token
+        );
+        setTransactions((prev) => [res.transaction, ...prev]);
+      });
+      return;
+    }
+
     setTransactions((prev) => [
       {
         id: `TXN-${Date.now()}`,
@@ -2033,6 +2390,21 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resolvePaymentDispute = (txnId: string, note: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      const txn = transactions.find((t) => t.id === txnId);
+      runSyncedAction('Resolve Dispute', '/payments', async () => {
+        await dashboardApiService.resolvePaymentDispute(
+          { transactionId: txnId, amount: txn?.amount, note },
+          token
+        );
+        const pay = await dashboardApiService.fetchPaymentsAndPayouts(token);
+        setPayouts(pay.payouts);
+        setTransactions(pay.transactions);
+      });
+      return;
+    }
+
     setTransactions((prev) =>
       prev.map((t) =>
         t.id === txnId
@@ -2047,6 +2419,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     vehicleType: VehicleCategory,
     patch: Partial<Omit<RateCardConfig, 'vehicleType'>>
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Rate Card', '/fares', async () => {
+        const updated = await dashboardApiService.updateRateCard(vehicleType, patch, token);
+        setRateCards((prev) =>
+          prev.map((r) => (r.vehicleType === vehicleType ? updated : r))
+        );
+      });
+      return;
+    }
+
     setRateCards((prev) =>
       prev.map((r) => (r.vehicleType === vehicleType ? { ...r, ...patch } : r))
     );
@@ -2055,6 +2438,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   const togglePromo = (promoId: string) => {
     const promo = promos.find((p) => p.id === promoId);
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Toggle Promo', '/fares', async () => {
+        const updated = await dashboardApiService.togglePromo(promo?.code ?? promoId, token);
+        setPromos((prev) => prev.map((p) => (p.id === promoId ? updated : p)));
+      });
+      return;
+    }
+
     setPromos((prev) =>
       prev.map((p) => (p.id === promoId ? { ...p, active: !p.active } : p))
     );
@@ -2064,6 +2456,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addPromo = (code: string, discountAmount: number, minFare: number) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Create Promo', '/fares', async () => {
+        const created = await dashboardApiService.addPromo(
+          { code, discountAmount, minFare },
+          token
+        );
+        setPromos((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     const cleanCode = code.trim().toUpperCase();
     setPromos((prev) => [
       {
@@ -2080,6 +2484,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updatePayoutStatus = (payoutId: string, status: PayoutRequest['status']) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Payout', '/payments', async () => {
+        await dashboardApiService.updatePayoutStatus(payoutId, status, token);
+        const pay = await dashboardApiService.fetchPaymentsAndPayouts(token);
+        setPayouts(pay.payouts);
+        setTransactions(pay.transactions);
+      });
+      return;
+    }
+
     const p = payouts.find((x) => x.id === payoutId);
     setPayouts((prev) =>
       prev.map((x) => (x.id === payoutId ? { ...x, status } : x))
@@ -2120,6 +2535,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     permissions: string[];
     restrictedModules?: string[];
   }) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Create Admin', '/super/admins', async () => {
+        const created = await dashboardApiService.createAdminUser(user, token);
+        setAdminUsers((prev) => [created, ...prev]);
+        const ov = await dashboardApiService.fetchSuperOverview(token);
+        setSecurityEvents(ov.securityEvents);
+        setAuditLogs(ov.auditLogs);
+      });
+      return;
+    }
+
     setAdminUsers((prev) => [
       {
         id: `adm-${Date.now()}`,
@@ -2159,6 +2586,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       Pick<AdminUserAccount, 'name' | 'zone' | 'role' | 'subRole' | 'permissions' | 'restrictedModules'>
     >
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Admin', '/super/admins', async () => {
+        const updated = await dashboardApiService.updateAdminUser(adminId, patch, token);
+        setAdminUsers((prev) => prev.map((a) => (a.id === adminId ? updated : a)));
+      });
+      return;
+    }
+
     const target = adminUsers.find((a) => a.id === adminId);
     setAdminUsers((prev) =>
       prev.map((a) => (a.id === adminId ? { ...a, ...patch } : a))
@@ -2180,6 +2616,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleAdminUserStatus = (adminId: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Toggle Admin Status', '/super/admins', async () => {
+        const updated = await dashboardApiService.toggleAdminUserStatus(adminId, token);
+        setAdminUsers((prev) => prev.map((a) => (a.id === adminId ? updated : a)));
+      });
+      return;
+    }
+
     const target = adminUsers.find((a) => a.id === adminId);
     setAdminUsers((prev) =>
       prev.map((a) =>
@@ -2206,11 +2651,29 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createRoleDefinition = (role: Omit<RoleDefinition, 'id'>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Create Role', '/super/roles', async () => {
+        const created = await dashboardApiService.createRoleDefinition(role, token);
+        setRoles((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     setRoles((prev) => [{ id: `role-${Date.now()}`, ...role }, ...prev]);
     pushAudit(`Created RBAC role definition`, role.displayName);
   };
 
   const updateRoleModules = (roleId: string, modules: string[]) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Role', '/super/roles', async () => {
+        const updated = await dashboardApiService.updateRoleModules(roleId, modules, token);
+        setRoles((prev) => prev.map((r) => (r.id === roleId ? updated : r)));
+      });
+      return;
+    }
+
     const role = roles.find((r) => r.id === roleId);
     setRoles((prev) => prev.map((r) => (r.id === roleId ? { ...r, modules } : r)));
     if (role) {
@@ -2230,6 +2693,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteRoleDefinition = (roleId: string) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Delete Role', '/super/roles', async () => {
+        await dashboardApiService.deleteRoleDefinition(roleId, token);
+        setRoles((prev) => prev.filter((r) => r.id !== roleId));
+      });
+      return;
+    }
+
     const role = roles.find((r) => r.id === roleId);
     if (!role || !role.editable) return;
     setRoles((prev) => prev.filter((r) => r.id !== roleId));
@@ -2237,6 +2709,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addCity = (city: Omit<CityConfig, 'id' | 'activeRidesCount'>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Add City', '/super/cities', async () => {
+        const created = await dashboardApiService.createCity(city, token);
+        setCities((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     const newCity: CityConfig = {
       id: `city-${Date.now()}`,
       activeRidesCount: 0,
@@ -2247,6 +2728,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateCity = (cityId: string, patch: Partial<Omit<CityConfig, 'id'>>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update City', '/super/cities', async () => {
+        const updated = await dashboardApiService.updateCity(cityId, patch, token);
+        setCities((prev) => prev.map((c) => (c.id === cityId ? updated : c)));
+      });
+      return;
+    }
+
     const city = cities.find((c) => c.id === cityId);
     setCities((prev) => prev.map((c) => (c.id === cityId ? { ...c, ...patch } : c)));
     if (city) {
@@ -2258,6 +2748,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     ruleId: string,
     patch: Partial<Pick<CommissionRule, 'commissionPct' | 'passFixedPayoutPerRide' | 'passFixedPayoutPerKm'>>
   ) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Commission Rule', '/super/commission', async () => {
+        const updated = await dashboardApiService.updateCommissionRule(ruleId, patch, token);
+        setCommissionRules((prev) => prev.map((r) => (r.id === ruleId ? updated : r)));
+      });
+      return;
+    }
+
     const rule = commissionRules.find((r) => r.id === ruleId);
     setCommissionRules((prev) =>
       prev.map((r) =>
@@ -2277,6 +2776,15 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addCommissionRule = (rule: Omit<CommissionRule, 'id' | 'updatedAt' | 'updatedBy'>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Create Commission Rule', '/super/commission', async () => {
+        const created = await dashboardApiService.addCommissionRule(rule, token);
+        setCommissionRules((prev) => [created, ...prev]);
+      });
+      return;
+    }
+
     setCommissionRules((prev) => [
       {
         id: `comm-${Date.now()}`,
@@ -2290,23 +2798,45 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateGlobalPolicies = (patch: Partial<GlobalPolicySettings>) => {
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Policies', '/super/settings', async () => {
+        const res = await dashboardApiService.updateGovernanceSettings({ globalPolicies: patch }, token);
+        setGlobalPolicies(res.globalPolicies);
+      });
+      return;
+    }
+
     setGlobalPolicies((prev) => ({ ...prev, ...patch }));
     pushAudit('Updated global platform policies', Object.keys(patch).join(', '));
   };
 
   const toggleFeatureFlag = (flag: keyof PlatformFeatureFlags) => {
+    const nextVal = !featureFlags[flag];
+    if (dashboardApiService.isBackendConfigured && session?.token) {
+      const token = session.token;
+      runSyncedAction('Update Feature Flag', '/super/settings', async () => {
+        const res = await dashboardApiService.updateGovernanceSettings(
+          { featureFlags: { [flag]: nextVal } },
+          token
+        );
+        setFeatureFlags(res.featureFlags);
+      });
+      return;
+    }
+
     setFeatureFlags((prev) => {
-      const nextVal = !prev[flag];
-      pushAudit(`Toggled ${flag} to ${nextVal ? 'ON' : 'OFF'}`, 'Platform Settings');
+      const next = !prev[flag];
+      pushAudit(`Toggled ${flag} to ${next ? 'ON' : 'OFF'}`, 'Platform Settings');
       notify({
-        dedupeKey: `flag-${flag}-${nextVal}`,
+        dedupeKey: `flag-${flag}-${next}`,
         category: 'system_alert',
         title: 'Platform Governance Updated',
-        message: `${flag} switched ${nextVal ? 'ON' : 'OFF'}.`,
+        message: `${flag} switched ${next ? 'ON' : 'OFF'}.`,
         targetRoute: '/super/settings',
-        severity: flag === 'maintenanceMode' && nextVal ? 'critical' : 'info',
+        severity: flag === 'maintenanceMode' && next ? 'critical' : 'info',
       });
-      return { ...prev, [flag]: nextVal };
+      return { ...prev, [flag]: next };
     });
   };
 

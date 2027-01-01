@@ -140,7 +140,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         targetRoute: incoming.targetRoute,
         severity: incoming.severity,
       });
-    });
+    }, session.token);
 
     return () => {
       cancelled = true;

@@ -1,16 +1,43 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io } from 'socket.io-client';
 import type {
+  AdminSubRole,
   AdminUserAccount,
+  AuditLogEntry,
   CaptainAccountStatus,
   CaptainNonSuspendedStatus,
   CaptainRecord,
   CaptainSuspensionEntry,
+  CityConfig,
+  CommissionRule,
+  CustomerRecord,
+  GlobalPolicySettings,
+  PassPlanConfig,
+  PassRequestMonitorItem,
+  PassRouteConfig,
+  PassUsageRecord,
+  PaymentTransaction,
+  PayoutRequest,
+  PlatformFeatureFlags,
+  PortalRole,
   PortalSession,
+  PromoCode,
+  PurchasedDistancePass,
+  PurchasedRoutePass,
+  RateCardConfig,
+  RideRecord,
+  RoleDefinition,
+  SafetyTicket,
+  SecurityEvent,
+  ServiceHealthItem,
+  SubstituteDriverEvent,
+  VehicleCategory,
 } from '../types/admin';
 import type { AdminNotification } from '../types/notification';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 const WS_URL = process.env.EXPO_PUBLIC_WS_URL;
+const SOCKET_BASE_URL = WS_URL || API_BASE_URL;
 const CAPTAINS_STORAGE_KEY = 'ultra_rapido_captains_v1';
 
 export const INITIAL_CAPTAINS: CaptainRecord[] = [
@@ -236,16 +263,16 @@ export function canAdminManageCaptainSuspension(
 
 export const REQUIRED_BACKEND_ENDPOINTS = [
   'GET /api/admin/overview',
-  'GET /api/admin/customers & PATCH /api/admin/customers/:id/status',
+  'GET /api/admin/customers & POST /api/admin/customers/:id/wallet-credit & PATCH /api/admin/customers/:id/status',
   'GET /api/admin/riders & PATCH /api/admin/riders/:id/kyc & PATCH /api/admin/riders/:id/suspend & PATCH /api/admin/riders/:id/unsuspend',
-  'GET /api/admin/rides & PATCH /api/admin/rides/:id/assign & PATCH /api/admin/rides/:id/dispute',
-  'GET/POST /admin/pass-plans/ & PATCH /admin/pass-plans/{id}/',
-  'GET/POST /admin/pass-routes/ & PATCH /admin/pass-routes/{id}/',
-  'GET /admin/pass-subscribers/ & POST /admin/pass-subscribers/{id}/extend/ & POST /admin/pass-subscribers/{id}/refund/',
-  'GET /admin/pass-reports/ & PATCH /api/admin/fares',
-  'GET /api/admin/payments & GET /api/admin/payouts & POST /api/admin/refunds',
+  'GET /api/admin/rides & PATCH /api/admin/rides/:id/assign & PATCH /api/admin/rides/:id/status & PATCH /api/admin/rides/:id/dispute',
+  'GET /api/admin/safety & PATCH /api/admin/safety/:id/assign & PATCH /api/admin/safety/:id/status',
+  'GET /api/admin/passes & POST/PATCH /api/admin/pass-plans & /api/admin/pass-routes & /api/admin/pass-subscribers/:id/*',
+  'GET /api/admin/fares & PATCH /api/admin/fares/:vehicle & POST/PATCH /api/admin/promos',
+  'GET /api/admin/payments & PATCH /api/admin/payouts/:id & POST /api/admin/penalties & POST /api/admin/refunds',
+  'GET /api/admin/super/overview & /api/admin/super/* (admins, roles, cities, commissions, settings, monitoring)',
   'GET /api/admin/notifications & PATCH /api/admin/notifications/:id/read & PATCH /api/admin/notifications/read-all',
-  'WS /ws/admin/notifications (real-time push events & pass 30s countdown events)',
+  'Socket.IO /socket.io (admin:ops room real-time push notifications)',
 ] as const;
 
 export function canAdminAccessModule(
@@ -288,9 +315,54 @@ export function canAdminAccessModule(
   return true;
 }
 
+async function apiJson<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string
+): Promise<T> {
+  if (!API_BASE_URL) {
+    throw new Error('Backend API URL is not configured.');
+  }
+  const headers: Record<string, string> = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...((options.headers as Record<string, string> | undefined) ?? {}),
+  };
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `Request failed (${res.status}) for ${path}`));
+  }
+  return (await res.json()) as T;
+}
+
+export interface PassesSnapshotDto {
+  passPlans: PassPlanConfig[];
+  passRoutes: PassRouteConfig[];
+  routePasses: PurchasedRoutePass[];
+  distancePasses: PurchasedDistancePass[];
+  passUsageHistory: PassUsageRecord[];
+  passRequests: PassRequestMonitorItem[];
+  substituteEvents: SubstituteDriverEvent[];
+}
+
+export interface SuperGovernanceSnapshotDto {
+  adminUsers: AdminUserAccount[];
+  roles: RoleDefinition[];
+  cities: CityConfig[];
+  commissionRules: CommissionRule[];
+  securityEvents: SecurityEvent[];
+  serviceHealth: ServiceHealthItem[];
+  globalPolicies: GlobalPolicySettings;
+  featureFlags: PlatformFeatureFlags;
+  auditLogs: AuditLogEntry[];
+}
+
 export const dashboardApiService = {
   isBackendConfigured: Boolean(API_BASE_URL),
-  isRealtimeConfigured: Boolean(WS_URL),
+  isRealtimeConfigured: Boolean(SOCKET_BASE_URL),
 
   async fetchCaptains(token?: string, fallback?: CaptainRecord[]): Promise<CaptainRecord[]> {
     if (API_BASE_URL) {
@@ -645,24 +717,586 @@ export const dashboardApiService = {
   },
 
   subscribeRealtimeNotifications(
-    onNotification: (item: AdminNotification) => void
+    onNotification: (item: AdminNotification) => void,
+    token?: string,
+    onOperationalEvent?: (eventName: string) => void
   ): () => void {
-    if (!WS_URL || typeof WebSocket === 'undefined') {
+    if (!SOCKET_BASE_URL) {
       return () => {};
     }
-    const socket = new WebSocket(WS_URL);
-    socket.onmessage = (event) => {
-      try {
-        const parsed = JSON.parse(String(event.data)) as AdminNotification;
-        if (parsed?.id && parsed?.category) {
-          onNotification(parsed);
-        }
-      } catch {
-        // Ignore malformed payloads
-      }
-    };
+    const socket = io(SOCKET_BASE_URL, {
+      ...(token ? { auth: { token } } : {}),
+      transports: ['websocket', 'polling'],
+      reconnectionAttempts: 5,
+    });
+
+    const normalizeIncoming = (
+      raw: Record<string, unknown>,
+      fallbackCategory: AdminNotification['category'],
+      fallbackTitle: string,
+      fallbackRoute: string
+    ): AdminNotification => ({
+      id: typeof raw.id === 'string' ? raw.id : `rt-${Date.now()}`,
+      dedupeKey:
+        typeof raw.dedupeKey === 'string'
+          ? raw.dedupeKey
+          : `${fallbackCategory}_${String(raw.driverId ?? raw.targetEntityId ?? Date.now())}`,
+      category:
+        typeof raw.category === 'string'
+          ? (raw.category as AdminNotification['category'])
+          : fallbackCategory,
+      title: typeof raw.title === 'string' ? raw.title : fallbackTitle,
+      message:
+        typeof raw.message === 'string'
+          ? raw.message
+          : typeof raw.fullName === 'string'
+            ? `${raw.fullName} submitted registration for review.`
+            : fallbackTitle,
+      targetRoute: typeof raw.targetRoute === 'string' ? raw.targetRoute : fallbackRoute,
+      targetEntityId:
+        typeof raw.targetEntityId === 'string'
+          ? raw.targetEntityId
+          : typeof raw.driverId === 'string'
+            ? raw.driverId
+            : undefined,
+      severity:
+        raw.severity === 'critical' || raw.severity === 'warning' || raw.severity === 'success'
+          ? raw.severity
+          : 'info',
+      read: false,
+      createdAt:
+        typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+      timestampMs: typeof raw.timestampMs === 'number' ? raw.timestampMs : Date.now(),
+      source: 'api',
+    });
+
+    socket.on('admin:notification', (payload: Record<string, unknown>) => {
+      onNotification(normalizeIncoming(payload ?? {}, 'system_alert', 'Admin Alert', '/dashboard'));
+      onOperationalEvent?.('admin:notification');
+    });
+
+    socket.on('admin:driver_submitted', (payload: Record<string, unknown>) => {
+      onNotification(
+        normalizeIncoming(payload ?? {}, 'rider_registration', 'New Captain Registration', '/captains')
+      );
+      onOperationalEvent?.('admin:driver_submitted');
+    });
+
+    socket.on('admin:sos_alert', (payload: Record<string, unknown>) => {
+      onNotification(
+        normalizeIncoming(payload ?? {}, 'system_alert', 'SOS Critical Alert', '/safety')
+      );
+      onOperationalEvent?.('admin:sos_alert');
+    });
+
+    socket.on('admin:support_ticket', (payload: Record<string, unknown>) => {
+      onNotification(
+        normalizeIncoming(payload ?? {}, 'system_alert', 'New Support Ticket', '/safety')
+      );
+      onOperationalEvent?.('admin:support_ticket');
+    });
+
+    socket.on('admin:ride_created', () => {
+      onOperationalEvent?.('admin:ride_created');
+    });
+
     return () => {
-      socket.close();
+      socket.disconnect();
     };
+  },
+
+  async fetchCustomers(token: string): Promise<CustomerRecord[]> {
+    const res = await apiJson<{ customers?: CustomerRecord[]; data?: CustomerRecord[] }>(
+      '/api/admin/customers',
+      {},
+      token
+    );
+    return res.data ?? res.customers ?? [];
+  },
+
+  async creditCustomerWallet(
+    customerId: string,
+    amount: number,
+    token: string,
+    reason?: string
+  ): Promise<{ customer: CustomerRecord; transaction: PaymentTransaction }> {
+    const res = await apiJson<{
+      data: { customer: CustomerRecord; transaction: PaymentTransaction };
+    }>(
+      `/api/admin/customers/${customerId}/wallet-credit`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ amount, reason }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async updateCustomerStatus(
+    customerId: string,
+    status: CustomerRecord['status'],
+    token: string
+  ): Promise<CustomerRecord> {
+    const res = await apiJson<{ data: CustomerRecord }>(
+      `/api/admin/customers/${customerId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async fetchRides(token: string): Promise<RideRecord[]> {
+    const res = await apiJson<{ rides?: RideRecord[]; data?: RideRecord[] }>(
+      '/api/admin/rides',
+      {},
+      token
+    );
+    return res.data ?? res.rides ?? [];
+  },
+
+  async assignCaptainToRide(
+    rideId: string,
+    payload: { captainId?: string; captainName?: string; isReassignment?: boolean },
+    token: string
+  ): Promise<RideRecord> {
+    const res = await apiJson<{ data: RideRecord }>(
+      `/api/admin/rides/${rideId}/assign`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async updateRideStatus(
+    rideId: string,
+    status: RideRecord['status'],
+    token: string,
+    reason?: string
+  ): Promise<RideRecord> {
+    const res = await apiJson<{ data: RideRecord }>(
+      `/api/admin/rides/${rideId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, reason }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async resolveRideDispute(
+    rideId: string,
+    disputeStatus: 'Open' | 'Resolved',
+    token: string,
+    reason?: string
+  ): Promise<RideRecord> {
+    const res = await apiJson<{ data: RideRecord }>(
+      `/api/admin/rides/${rideId}/dispute`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ disputeStatus, reason }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async fetchSafetyTickets(token: string): Promise<SafetyTicket[]> {
+    const res = await apiJson<{ tickets?: SafetyTicket[]; data?: SafetyTicket[] }>(
+      '/api/admin/safety',
+      {},
+      token
+    );
+    return res.data ?? res.tickets ?? [];
+  },
+
+  async assignSafetyTicket(
+    ticketId: string,
+    assignedTo: string,
+    token: string
+  ): Promise<SafetyTicket> {
+    const res = await apiJson<{ data: SafetyTicket }>(
+      `/api/admin/safety/${ticketId}/assign`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ assignedTo }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async updateSafetyTicketStatus(
+    ticketId: string,
+    status: SafetyTicket['status'],
+    token: string,
+    resolutionNote?: string
+  ): Promise<SafetyTicket> {
+    const res = await apiJson<{ data: SafetyTicket }>(
+      `/api/admin/safety/${ticketId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, resolutionNote }),
+      },
+      token
+    );
+    return res.data;
+  },
+
+  async fetchPassesSnapshot(token: string): Promise<PassesSnapshotDto> {
+    const res = await apiJson<{ data: PassesSnapshotDto }>('/api/admin/passes', {}, token);
+    return res.data;
+  },
+
+  async createPassPlan(plan: Omit<PassPlanConfig, 'id'>, token: string): Promise<PassPlanConfig> {
+    const res = await apiJson<{ data: PassPlanConfig }>(
+      '/api/admin/pass-plans',
+      { method: 'POST', body: JSON.stringify(plan) },
+      token
+    );
+    return res.data;
+  },
+
+  async updatePassPlan(
+    planId: string,
+    patch: Partial<PassPlanConfig>,
+    token: string
+  ): Promise<PassPlanConfig> {
+    const res = await apiJson<{ data: PassPlanConfig }>(
+      `/api/admin/pass-plans/${planId}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+    return res.data;
+  },
+
+  async createPassRoute(
+    route: Omit<PassRouteConfig, 'id'>,
+    token: string
+  ): Promise<PassRouteConfig> {
+    const res = await apiJson<{ data: PassRouteConfig }>(
+      '/api/admin/pass-routes',
+      { method: 'POST', body: JSON.stringify(route) },
+      token
+    );
+    return res.data;
+  },
+
+  async togglePassRoute(routeId: string, token: string): Promise<PassRouteConfig> {
+    const res = await apiJson<{ data: PassRouteConfig }>(
+      `/api/admin/pass-routes/${routeId}`,
+      { method: 'PATCH', body: JSON.stringify({}) },
+      token
+    );
+    return res.data;
+  },
+
+  async extendPassValidity(passId: string, extraDays: number, token: string): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/extend`,
+      { method: 'POST', body: JSON.stringify({ extraDays }) },
+      token
+    );
+  },
+
+  async addBonusPassAllowance(passId: string, bonusAmount: number, token: string): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/bonus`,
+      { method: 'POST', body: JSON.stringify({ bonusAmount }) },
+      token
+    );
+  },
+
+  async refundPass(passId: string, mode: 'full' | 'pro-rata', token: string): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/refund`,
+      { method: 'POST', body: JSON.stringify({ mode }) },
+      token
+    );
+  },
+
+  async assignFixedDriverToPass(
+    passId: string,
+    payload: { captainId?: string; captainName?: string },
+    token: string
+  ): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/assign-driver`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  async updateRoutePassSchedule(
+    passId: string,
+    patch: Pick<PurchasedRoutePass, 'scheduleWindow' | 'pickupLocation' | 'dropLocation'>,
+    token: string
+  ): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/schedule`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+  },
+
+  async toggleDistanceOverrunPolicy(passId: string, token: string): Promise<void> {
+    await apiJson(
+      `/api/admin/pass-subscribers/${passId}/overrun-policy`,
+      { method: 'PATCH', body: JSON.stringify({}) },
+      token
+    );
+  },
+
+  async fetchPaymentsAndPayouts(
+    token: string
+  ): Promise<{ payouts: PayoutRequest[]; transactions: PaymentTransaction[] }> {
+    const res = await apiJson<{
+      data: { payouts: PayoutRequest[]; transactions: PaymentTransaction[] };
+    }>('/api/admin/payments', {}, token);
+    return res.data;
+  },
+
+  async updatePayoutStatus(
+    payoutId: string,
+    status: PayoutRequest['status'],
+    token: string
+  ): Promise<PayoutRequest> {
+    const res = await apiJson<{ data: PayoutRequest }>(
+      `/api/admin/payouts/${payoutId}`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
+      token
+    );
+    return res.data;
+  },
+
+  async recordDriverPenalty(
+    payload: { driverId?: string; captainName?: string; amount: number; reason: string },
+    token: string
+  ): Promise<{ transaction: PaymentTransaction }> {
+    const res = await apiJson<{ data: { transaction: PaymentTransaction } }>(
+      '/api/admin/penalties',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+    return res.data;
+  },
+
+  async resolvePaymentDispute(
+    payload: { transactionId?: string; customerId?: string; amount?: number; note: string },
+    token: string
+  ): Promise<void> {
+    await apiJson(
+      '/api/admin/refunds',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  async fetchFaresAndPromos(
+    token: string
+  ): Promise<{ rateCards: RateCardConfig[]; promos: PromoCode[] }> {
+    const res = await apiJson<{
+      data: { rateCards: RateCardConfig[]; promos: PromoCode[] };
+    }>('/api/admin/fares', {}, token);
+    return res.data;
+  },
+
+  async updateRateCard(
+    vehicleType: VehicleCategory,
+    patch: Partial<Omit<RateCardConfig, 'vehicleType'>>,
+    token: string
+  ): Promise<RateCardConfig> {
+    const res = await apiJson<{ data: RateCardConfig }>(
+      `/api/admin/fares/${encodeURIComponent(vehicleType)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+    return res.data;
+  },
+
+  async addPromo(
+    payload: { code: string; discountAmount: number; minFare: number },
+    token: string
+  ): Promise<PromoCode> {
+    const res = await apiJson<{ data: PromoCode }>(
+      '/api/admin/promos',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+    return res.data;
+  },
+
+  async togglePromo(code: string, token: string): Promise<PromoCode> {
+    const res = await apiJson<{ data: PromoCode }>(
+      `/api/admin/promos/${encodeURIComponent(code)}`,
+      { method: 'PATCH', body: JSON.stringify({}) },
+      token
+    );
+    return res.data;
+  },
+
+  async fetchSuperOverview(token: string): Promise<SuperGovernanceSnapshotDto> {
+    const res = await apiJson<{ data: SuperGovernanceSnapshotDto }>(
+      '/api/admin/super/overview',
+      {},
+      token
+    );
+    return res.data;
+  },
+
+  async fetchSystemMonitoring(token: string): Promise<ServiceHealthItem[]> {
+    const res = await apiJson<{ data: ServiceHealthItem[] }>(
+      '/api/admin/super/monitoring',
+      {},
+      token
+    );
+    return res.data;
+  },
+
+  async createAdminUser(
+    payload: {
+      name: string;
+      email: string;
+      role: PortalRole;
+      subRole?: AdminSubRole;
+      zone: string;
+      permissions: string[];
+      restrictedModules?: string[];
+    },
+    token: string
+  ): Promise<AdminUserAccount> {
+    const res = await apiJson<{ data: AdminUserAccount }>(
+      '/api/admin/super/admins',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+    return res.data;
+  },
+
+  async updateAdminUser(
+    adminId: string,
+    patch: Partial<
+      Pick<AdminUserAccount, 'name' | 'zone' | 'role' | 'subRole' | 'permissions' | 'restrictedModules'>
+    >,
+    token: string
+  ): Promise<AdminUserAccount> {
+    const res = await apiJson<{ data: AdminUserAccount }>(
+      `/api/admin/super/admins/${adminId}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+    return res.data;
+  },
+
+  async toggleAdminUserStatus(adminId: string, token: string): Promise<AdminUserAccount> {
+    const res = await apiJson<{ data: AdminUserAccount }>(
+      `/api/admin/super/admins/${adminId}/status`,
+      { method: 'PATCH', body: JSON.stringify({}) },
+      token
+    );
+    return res.data;
+  },
+
+  async createRoleDefinition(
+    role: Omit<RoleDefinition, 'id'>,
+    token: string
+  ): Promise<RoleDefinition> {
+    const res = await apiJson<{ data: RoleDefinition }>(
+      '/api/admin/super/roles',
+      { method: 'POST', body: JSON.stringify(role) },
+      token
+    );
+    return res.data;
+  },
+
+  async updateRoleModules(
+    roleId: string,
+    modules: string[],
+    token: string
+  ): Promise<RoleDefinition> {
+    const res = await apiJson<{ data: RoleDefinition }>(
+      `/api/admin/super/roles/${roleId}`,
+      { method: 'PATCH', body: JSON.stringify({ modules }) },
+      token
+    );
+    return res.data;
+  },
+
+  async deleteRoleDefinition(roleId: string, token: string): Promise<void> {
+    await apiJson(`/api/admin/super/roles/${roleId}`, { method: 'DELETE' }, token);
+  },
+
+  async createCity(
+    city: Omit<CityConfig, 'id' | 'activeRidesCount'>,
+    token: string
+  ): Promise<CityConfig> {
+    const res = await apiJson<{ data: CityConfig }>(
+      '/api/admin/super/cities',
+      { method: 'POST', body: JSON.stringify(city) },
+      token
+    );
+    return res.data;
+  },
+
+  async updateCity(
+    cityId: string,
+    patch: Partial<Omit<CityConfig, 'id'>>,
+    token: string
+  ): Promise<CityConfig> {
+    const res = await apiJson<{ data: CityConfig }>(
+      `/api/admin/super/cities/${cityId}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+    return res.data;
+  },
+
+  async addCommissionRule(
+    rule: Omit<CommissionRule, 'id' | 'updatedAt' | 'updatedBy'>,
+    token: string
+  ): Promise<CommissionRule> {
+    const res = await apiJson<{ data: CommissionRule }>(
+      '/api/admin/super/commissions',
+      { method: 'POST', body: JSON.stringify(rule) },
+      token
+    );
+    return res.data;
+  },
+
+  async updateCommissionRule(
+    ruleId: string,
+    patch: Partial<Pick<CommissionRule, 'commissionPct' | 'passFixedPayoutPerRide' | 'passFixedPayoutPerKm'>>,
+    token: string
+  ): Promise<CommissionRule> {
+    const res = await apiJson<{ data: CommissionRule }>(
+      `/api/admin/super/commissions/${ruleId}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token
+    );
+    return res.data;
+  },
+
+  async updateGovernanceSettings(
+    payload: {
+      featureFlags?: Partial<PlatformFeatureFlags>;
+      globalPolicies?: Partial<GlobalPolicySettings>;
+    },
+    token: string
+  ): Promise<{ featureFlags: PlatformFeatureFlags; globalPolicies: GlobalPolicySettings }> {
+    const res = await apiJson<{
+      data: { featureFlags: PlatformFeatureFlags; globalPolicies: GlobalPolicySettings };
+    }>(
+      '/api/admin/super/settings',
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    );
+    return res.data;
   },
 };
