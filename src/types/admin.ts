@@ -54,7 +54,22 @@ export interface CaptainRecord {
   todayEarnings: number;
   walletBalance: number;
   zone: string;
+  avatarUrl?: string | null;
   documents: KycDocuments;
+  documentFiles?: {
+    id: string;
+    documentType: string;
+    documentNumber?: string | null;
+    frontFileUrl?: string | null;
+    backFileUrl?: string | null;
+    status: string;
+    rejectionReason?: string | null;
+  }[];
+  vehiclePhotos?: {
+    frontImageUrl?: string | null;
+    sideImageUrl?: string | null;
+    rearImageUrl?: string | null;
+  };
 }
 
 export interface CustomerRecord {
